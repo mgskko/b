@@ -3,9 +3,15 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { Member } from '../lib/types'
 import { useApp } from '../state'
+import { useI18n } from '../lib/i18n'
+import { useNames, useRoster } from '../lib/roster'
+import { Jersey, Kicker } from '../components'
 
 export default function Join() {
   const { session, status, refresh } = useApp()
+  const { t, tErr } = useI18n()
+  const roster = useRoster()
+  const names = useNames(roster)
   const nav = useNavigate()
   const [members, setMembers] = useState<Member[] | null>(null)
   const [picked, setPicked] = useState<number | null>(null)
@@ -21,8 +27,8 @@ export default function Join() {
 
   const submit = async () => {
     if (picked == null) return
-    const name = members?.find((m) => m.id === picked)?.name
-    if (!confirm(`"${name}" 이(가) 본인이 맞나요?\n선택하면 다른 사람이 고를 수 없고, 직접 바꿀 수 없습니다.`)) return
+    const m = members?.find((x) => x.id === picked)
+    if (!m || !confirm(t('joinConfirm', { name: names.main(m.id, m.name) }))) return
     setBusy(true)
     setErr('')
     try {
@@ -39,21 +45,26 @@ export default function Join() {
 
   return (
     <section className="stack">
-      <h2>본인 확인</h2>
-      <p className="muted">명단에서 내 이름을 선택하세요. 한 번 선택하면 잠깁니다.</p>
-      {members === null && !err && <p className="muted center">불러오는 중…</p>}
+      <Kicker>{t('brand')} · {t('season')}</Kicker>
+      <h2 className="title">{t('joinTitle')}</h2>
+      <p className="muted">{t('joinDesc')}</p>
+      {members === null && !err && <p className="muted center">{t('loading')}</p>}
       <div className="grid2">
         {members?.map((m) => (
           <button key={m.id} className={`chip ${picked === m.id ? 'on' : ''}`} disabled={m.claimed} onClick={() => setPicked(m.id)}>
-            {m.name}
-            {m.claimed && <small> 🔒</small>}
+            <Jersey p={roster?.byId.get(m.id)} />
+            <span className="chip-name">
+              {names.main(m.id, m.name)}
+              {names.sub(m.id, m.name) && <small>{names.sub(m.id, m.name)}</small>}
+            </span>
+            {m.claimed && <span className="lock" aria-label="locked">🔒</span>}
           </button>
         ))}
       </div>
-      {err && <p className="error">{err}</p>}
-      <p className="muted small">이름을 잘못 골랐다면 관리자에게 연결 해제를 요청하세요.</p>
+      {err && <p className="error">{tErr(err)}</p>}
+      <p className="muted small">{t('joinHelp')}</p>
       <div className="bar">
-        <button className="btn gold" disabled={picked == null || busy} onClick={submit}>이 이름으로 확인</button>
+        <button className="btn gold" disabled={picked == null || busy} onClick={submit}>{t('joinButton')}</button>
       </div>
     </section>
   )

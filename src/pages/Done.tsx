@@ -1,21 +1,28 @@
 import { Link } from 'react-router-dom'
 import { formatKst } from '../lib/util'
 import { useApp } from '../state'
+import { useI18n } from '../lib/i18n'
+import { useNames, useRoster } from '../lib/roster'
+import { GoldenBall } from '../components'
 
 export default function Done() {
   const { settings, status } = useApp()
+  const { t, lang } = useI18n()
+  const names = useNames(useRoster())
+  const me = status.member ? names.main(status.member.id, status.member.name) : ''
   return (
-    <section className="hero">
-      <div className="trophy" aria-hidden>🏆</div>
-      <h1>투표해주셔서<br />감사합니다</h1>
-      {status.hasVoted ? <p className="muted">{status.member?.name}님의 투표가 제출되었습니다.</p> : <p className="muted">아직 투표하지 않았습니다.</p>}
-      <div className="card stack center">
-        <span className="muted small">투표 마감</span>
-        <b className="gold-t">{formatKst(settings?.closesAt ?? null)}</b>
-        <span className="muted small">결과는 시상식에서 공개됩니다.</span>
+    <section className="hero stage">
+      <GoldenBall size={110} />
+      <p className="kicker">{t('brand')} · {t('season')}</p>
+      <h1 className="display pre">{t('thanks')}</h1>
+      <p className="muted">{status.hasVoted ? t('votedAs', { name: me }) : t('notVoted')}</p>
+      <div className="ticket">
+        <span className="kicker">{t('deadline')}</span>
+        <b>{settings?.closesAt ? formatKst(settings.closesAt, lang) : t('tbd')}</b>
+        <span className="muted small">{t('revealAt')}</span>
       </div>
-      {settings?.resultsPublic && <Link className="btn gold" to="/results">결과 보러가기</Link>}
-      {!status.hasVoted && <Link className="btn ghost" to="/vote/puskas">투표하러 가기</Link>}
+      {settings?.resultsPublic && <Link className="btn gold" to="/results">{t('seeResults')}</Link>}
+      {!status.hasVoted && <Link className="btn ghost" to="/vote/puskas">{t('goVote')}</Link>}
     </section>
   )
 }

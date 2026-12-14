@@ -21,6 +21,7 @@ Supabase 주소를 아직 넣지 않았으면 이 주소는 **모의 모드(미�
 7. [푸스카스 후보 영상 추가하기](#7-푸스카스-후보-영상-추가하기)
 8. [테스트](#8-테스트)
 9. [시상식 당일 운영 순서](#9-시상식-당일-운영-순서)
+10. [영어 버전과 선수 스탯](#10-영어-버전과-선수-스탯)
 
 ---
 
@@ -188,7 +189,7 @@ Supabase 대시보드(SQL Editor/Table Editor)는 프로젝트 소유자 권한�
    - `KAKAO_CLIENT_SECRET` = 클라이언트 시크릿
    - `ALLOWED_REDIRECTS` = `https://mgskko.github.io/b/,http://localhost:5173/`
    - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`는 Supabase가 자동으로 넣어 주므로 따로 입력하지 않습니다.
-5. Supabase **Authentication > Sign In / Providers > Email**은 **켜 둬야** 합니다. 일회용 토큰 검증에 쓰입니다.
+5. Supabase **Authentication > Sign In / Providers > Email**은 **꺼 둬도** 됩니다. 함수가 관리자 API로 사용자를 만들고 일회용 토큰을 발급하므로 이메일 가입이 꺼져 있어도 로그인됩니다(실제 확인). 외부 가입을 막으려고 **Allow new users to sign up**도 꺼 두었습니다.
    - 대신 **새 사용자 가입은 끄는 것을 권장**합니다(Authentication 설정의 "Allow new users to sign up" OFF = `disable_signup`). 관리자 API로 만드는 사용자에는 영향이 없습니다. 다른 사람이 `kakao-…@kakao.invalid` 주소를 선점하는 것을 막기 위해서입니다.
    - 함수도 `app_metadata.kakao_id`가 일치하지 않으면 로그인을 거부합니다.
 6. GitHub Variables에는 Supabase 주소와 publishable 키만 있으면 됩니다. REST API 키는 함수 비밀값에서 읽습니다.
@@ -209,7 +210,7 @@ Supabase 대시보드(SQL Editor/Table Editor)는 프로젝트 소유자 권한�
 2. **Build and deployment > Source**를 **GitHub Actions**로 선택합니다.
 3. **Actions** 탭 > **Deploy to GitHub Pages** > **Run workflow**를 누릅니다. 설정 전에 실패한 실행이 있으면 다시 실행하면 됩니다.
 
-실제 서비스로 전환할 때는 **Settings > Secrets and variables > Actions > Variables** 탭에서 `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (B안이면 `VITE_KAKAO_LOGIN`, `VITE_KAKAO_REST_KEY`까지)를 추가하고 워크플로를 다시 실행합니다.
+실제 서비스로 전환할 때는 **Settings > Secrets and variables > Actions > Variables** 탭에서 `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (A안을 쓸 때만 `VITE_KAKAO_LOGIN=supabase`)를 추가하고 워크플로를 다시 실행합니다.
 - publishable 키는 공개 키라서 Secrets가 아니라 Variables에 둡니다.
 - `VITE_SUPABASE_URL`이 비어 있으면 자동으로 모의 모드로 배포됩니다.
 
@@ -277,3 +278,20 @@ npm run build
 5. 시상식에서 **결과 공개** ON → 결과 화면에서 **발표 시작**을 누릅니다. 푸스카스 → 발롱도르 3위 → 2위 → 1위 순서로 발표합니다.
 
 이름을 잘못 고른 멤버가 있으면 **관리 화면 > 멤버 연결 > 해제** 후 다시 고르게 합니다. 이미 투표한 멤버는 해제할 수 없습니다.
+
+## 10. 영어 버전과 선수 스탯
+
+### 한/EN 전환
+- 화면 오른쪽 위 **한 / EN** 버튼으로 바꿉니다. 선택은 브라우저에 저장되고, 처음에는 휴대폰 언어를 따라갑니다.
+- 번역은 `src/lib/i18n.tsx`의 사전에 있습니다(라이브러리 없이 직접 구현). 서버 오류 메시지도 영어로 바꿔 보여 줍니다.
+- 영어 모드에서는 이름이 영문(큰 글씨) + 한글(작은 글씨)로 나옵니다. 영문 이름은 `public/data/roster.json`의 `nameEn`입니다.
+- 관리 화면(`/admin`)은 한국어만 지원합니다.
+
+### 스탯 업데이트 (12/27 경기 이후)
+- 발롱도르 후보 카드와 결과 화면의 스탯(경기·골·도움·👑·평점)은 `public/data/roster.json`에서 읽습니다. DB와는 무관해서 투표 중에 바꿔도 됩니다.
+- GitHub 웹에서 이 파일을 열고 연필 아이콘으로 숫자와 `updatedAt`을 고친 뒤 커밋하면 자동 배포됩니다.
+- `id`는 `seed.sql`의 멤버 id와 같아야 합니다. 이름 자체를 바꾸려면 DB의 `members`도 같이 고쳐야 합니다.
+
+### 글꼴
+- 시상식 느낌의 세리프 글꼴(Cormorant Garamond, Noto Serif KR)을 Google Fonts에서 불러옵니다(`index.html`). npm 패키지를 추가하지 않았고, 글꼴을 못 받으면 기본 글꼴로 표시됩니다.
+

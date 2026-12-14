@@ -1,14 +1,34 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api'
 import { clipUrl } from '../lib/util'
 import { rankLabels } from '../lib/scoring'
-import type { Results as R } from '../lib/types'
+import type { BallonResult, Results as R } from '../lib/types'
+import { useI18n } from '../lib/i18n'
+import { useNames, useRoster } from '../lib/roster'
+import { GoldenBall, Jersey, MEDAL, StatLine } from '../components'
 
-// 단계: 0 소개 → 푸스카스 발표 → 발롱도르 3위 → 2위 → 1위 → 전체 표
-type Stage = 'intro' | 'puskas' | 'b3' | 'b2' | 'b1' | 'all'
-const ORDER: Stage[] = ['intro', 'puskas', 'b3', 'b2', 'b1', 'all']
+// 진행: 소개 → 푸스카스(봉투) → 푸스카스 공개 → 발롱도르 3위 → 2위 → 1위(봉투) → 1위 공개 → 전체
+type Stage = 'intro' | 'pEnv' | 'p' | 'b3' | 'b2' | 'bEnv' | 'b1' | 'all'
+const ORDER: Stage[] = ['intro', 'pEnv', 'p', 'b3', 'b2', 'bEnv', 'b1', 'all']
+
+function Confetti() {
+  const pieces = useMemo(
+    () => Array.from({ length: 36 }, (_, i) => ({ left: Math.random() * 100, delay: Math.random() * 1.2, dur: 2.4 + Math.random() * 1.6, hue: i % 3 })),
+    [],
+  )
+  return (
+    <div className="confetti" aria-hidden>
+      {pieces.map((p, i) => (
+        <i key={i} className={`c${p.hue}`} style={{ left: `${p.left}%`, animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s` }} />
+      ))}
+    </div>
+  )
+}
 
 export default function Results() {
+  const { t, tErr } = useI18n()
+  const roster = useRoster()
+  const names = useNames(roster)
   const [data, setData] = useState<R | null>(null)
   const [err, setErr] = useState('')
   const [stage, setStage] = useState<Stage>('intro')
@@ -17,91 +37,133 @@ export default function Results() {
     api.getResults().then(setData).catch((e) => setErr(e.message))
   }, [])
 
-  if (err) return <p className="notice center">{err}</p>
-  if (!data) return <p className="muted center">불러오는 중…</p>
+  if (err) return <p className="notice center">{tErr(err)}</p>
+  if (!data) return <p className="muted center">{t('loading')}</p>
 
   const idx = ORDER.indexOf(stage)
-  const next = () => setStage(ORDER[Math.min(idx + 1, ORDER.length - 1)])
-  const labels = rankLabels(data.ballon)
-  const top = (n: number) => data.ballon[n - 1]
-  const tieNote = (n: number) => {
-    const i = n - 1
-    const tied = data.ballon.filter((_, j) => labels[j] === labels[i]).length > 1
-    return tied ? ` (공동 ${labels[i]}위)` : ''
+  const go = (s: Stage) => {
+    setStage(s)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+  const next = () => go(ORDER[Math.min(idx + 1, ORDER.length - 1)])
+  const labels = rankLabels(data.ballon)
+  const tied = (i: number) => data.ballon.filter((_, j) => labels[j] === labels[i]).length > 1
+  const rankText = (i: number) => (tied(i) ? t('tieRank', { n: labels[i] }) : t('rankN', { n: labels[i] }))
   const win = data.puskas[0]
+  const nm = (b: BallonResult) => names.main(b.memberId, b.name)
 
-  const revealCard = (n: 1 | 2 | 3) => {
-    const r = top(n)
-    if (!r) return null
+  const PlaceCard = ({ n }: { n: 1 | 2 | 3 }) => {
+    const b = data.ballon[n - 1]
+    if (!b) return null
     return (
-      <div key={n} className={`reveal r${n}`}>
-        <span className="rk">{labels[n - 1]}위{tieNote(n)}</span>
-        <strong className="nm">{r.name}</strong>
-        <span className="pts">{r.points}점</span>
-        <small>1위표 {r.rank1} · 2위표 {r.rank2} · 3위표 {r.rank3}</small>
+      <div className={`place ${MEDAL[n]}`}>
+        {n === 1 && <GoldenBall size={120} />}
+        <span className="place-rank">{rankText(n - 1)}</span>
+        <Jersey p={roster?.byId.get(b.memberId)} />
+        <strong className="place-name">{nm(b)}</strong>
+        {names.sub(b.memberId, b.name) && <span className="nom-sub">{names.sub(b.memberId, b.name)}</span>}
+        <span className="place-pts">{t('ptsN', { n: b.points })}</span>
+        <small className="muted">{t('votesBreakdown', { a: b.rank1, b: b.rank2, c: b.rank3 })}</small>
+        <StatLine p={roster?.byId.get(b.memberId)} />
       </div>
     )
   }
 
   return (
-    <section className="stack center">
-      <p className="muted small">총 {data.totalVoters}명 참여</p>
-
+    <section className="stack center results">
       {stage === 'intro' && (
-        <div className="hero">
-          <div className="trophy">🏆</div>
-          <h1>FC 버니즈<br />시상식 결과 발표</h1>
-          <button className="btn gold" onClick={next}>발표 시작</button>
+        <div className="hero stage">
+          <GoldenBall size={150} />
+          <p className="kicker">{t('brand')} · {t('season')}</p>
+          <h1 className="display">{t('resultsTitle')}</h1>
+          <p className="muted small">{t('voters', { n: data.totalVoters })}</p>
+          <button className="btn gold" onClick={next}>{t('start')}</button>
         </div>
       )}
 
-      {idx >= 1 && (
-        <div className="card stack">
-          <h2>올해의 푸스카스상</h2>
-          {stage === 'puskas' || idx > 1 ? (
-            <div className="reveal r1">
-              <span className="rk">우승골 · 후보 {win?.number}번</span>
-              {win && <video src={clipUrl(win.file)} controls playsInline preload="metadata" />}
-              <strong className="nm">⚽ {win?.scorerName}</strong>
-              <small>{win?.votes}표</small>
-            </div>
-          ) : null}
-          {idx >= 5 && (
-            <ul className="table">
-              {data.puskas.map((p) => (
-                <li key={p.clipId}><span>후보 {p.number}번 ({p.scorerName})</span><b>{p.votes}표</b></li>
-              ))}
-            </ul>
+      {(stage === 'pEnv' || stage === 'p') && (
+        <div className="stage-block stack">
+          <p className="kicker">{t('puskasKicker')}</p>
+          <h2 className="title">{t('puskasTitle')}</h2>
+          {stage === 'pEnv' ? (
+            <button className="envelope" onClick={next}>
+              <span className="seal">★</span>
+              <span>{t('tapToReveal')}</span>
+            </button>
+          ) : (
+            win && (
+              <div className="place gold">
+                <span className="place-rank">{t('winnerGoal', { n: win.number })}</span>
+                <video src={clipUrl(win.file)} controls playsInline preload="metadata" autoPlay muted />
+                <strong className="place-name">⚽ {names.main(win.scorerMemberId, win.scorerName)}</strong>
+                <span className="place-pts">{t('votesN', { n: win.votes })}</span>
+              </div>
+            )
           )}
         </div>
       )}
 
-      {idx >= 2 && (
-        <div className="card stack">
-          <h2>올해의 발롱도르</h2>
-          {idx >= 2 && revealCard(3)}
-          {idx >= 3 && revealCard(2)}
-          {idx >= 4 && revealCard(1)}
-          {idx >= 5 && (
+      {(stage === 'b3' || stage === 'b2' || stage === 'bEnv' || stage === 'b1') && (
+        <div className="stage-block stack">
+          <p className="kicker">{t('ballonKicker')}</p>
+          <h2 className="title">{t('ballonTitle')}</h2>
+          {stage === 'b3' && <PlaceCard n={3} />}
+          {stage === 'b2' && <PlaceCard n={2} />}
+          {stage === 'bEnv' && (
+            <>
+              <p className="drumroll">{t('andTheWinner')}</p>
+              <button className="envelope" onClick={next}>
+                <span className="seal">★</span>
+                <span>{t('tapToReveal')}</span>
+              </button>
+            </>
+          )}
+          {stage === 'b1' && (
+            <>
+              <Confetti />
+              <PlaceCard n={1} />
+            </>
+          )}
+        </div>
+      )}
+
+      {stage === 'all' && (
+        <div className="stack">
+          <div className="card stack">
+            <p className="kicker">{t('puskasKicker')}</p>
+            <h3>{t('puskasTitle')}</h3>
+            <ul className="table">
+              {data.puskas.map((p) => (
+                <li key={p.clipId}>
+                  <span>{t('nominee')} {String(p.number).padStart(2, '0')} · {names.main(p.scorerMemberId, p.scorerName)}</span>
+                  <b>{t('votesN', { n: p.votes })}</b>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="card stack">
+            <p className="kicker">{t('ballonKicker')}</p>
+            <h3>{t('ballonTitle')}</h3>
             <ul className="table">
               {data.ballon.map((b, i) => (
-                <li key={b.memberId}>
-                  <span>{labels[i]}위 {b.name}</span>
-                  <b>{b.points}점</b>
+                <li key={b.memberId} className={i < 3 ? MEDAL[(i + 1) as 1 | 2 | 3] : ''}>
+                  <span className="trank">{rankText(i)}</span>
+                  <span className="tname">{nm(b)}</span>
+                  <b>{t('ptsN', { n: b.points })}</b>
                   <small>{b.rank1}-{b.rank2}-{b.rank3}</small>
                 </li>
               ))}
             </ul>
-          )}
-          {idx >= 5 && <p className="muted small">동점이면 1위표 수 → 2위표 수 순으로 판정했습니다.</p>}
+            <p className="muted small">{t('tieNote')}</p>
+          </div>
+          <button className="link" onClick={() => go('intro')}>↺ {t('start')}</button>
         </div>
       )}
 
-      {stage !== 'intro' && stage !== 'all' && (
+      {['p', 'b3', 'b2', 'b1'].includes(stage) && (
         <div className="bar">
           <button className="btn gold" onClick={next}>
-            {stage === 'puskas' ? '다음: 발롱도르 3위 발표' : stage === 'b3' ? '2위 발표' : stage === 'b2' ? '1위 발표' : '전체 결과 보기'}
+            {stage === 'p' ? t('nextBallon3') : stage === 'b3' ? t('reveal2') : stage === 'b2' ? t('reveal1') : t('seeAll')}
           </button>
         </div>
       )}

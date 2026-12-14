@@ -4,11 +4,15 @@ import { api } from '../lib/api'
 import { isMock } from '../lib/util'
 import { listMockAccounts } from '../lib/mockApi'
 import { useApp } from '../state'
+import { LangToggle, useI18n } from '../lib/i18n'
+import { GoldenBall } from '../components'
 
 export default function Login() {
   const { session, refresh, bootError } = useApp()
+  const { t, tErr } = useI18n()
   const [accounts, setAccounts] = useState<{ userId: string; nickname: string; memberName: string | null }[]>([])
   const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if (isMock) listMockAccounts().then(setAccounts)
@@ -17,25 +21,31 @@ export default function Login() {
   if (session) return <Navigate to="/" replace />
 
   const login = async (mockAs?: string) => {
+    setBusy(true)
     try {
       await api.signIn({ mockAs })
-      await refresh() // 세션이 생기면 아래 <Navigate>가 알맞은 화면으로 보낸다
+      await refresh() // 세션이 생기면 <Navigate>가 알맞은 화면으로 보낸다
     } catch (e) {
       setErr((e as Error).message)
+      setBusy(false)
     }
   }
 
   return (
-    <section className="hero">
-      <div className="trophy" aria-hidden>🏆</div>
-      <h1>FC 버니즈<br />연말 시상식</h1>
-      <p className="muted">올해의 푸스카스상 · 올해의 발롱도르</p>
+    <section className="hero stage">
+      <div className="login-lang"><LangToggle /></div>
+      <GoldenBall size={132} />
+      <p className="kicker">{t('brand')} · {t('season')}</p>
+      <h1 className="display">{t('ceremony')}</h1>
+      <p className="muted">{t('awards')}</p>
 
       {!isMock ? (
-        <button className="btn kakao" onClick={() => login()}>카카오로 로그인</button>
+        <button className="btn kakao" disabled={busy} onClick={() => login()}>
+          <span className="kakao-mark" aria-hidden>●</span> {t('kakaoLogin')}
+        </button>
       ) : (
         <div className="card stack">
-          <p className="muted small">모의 로그인: 계정을 고르세요 (실제 카카오 로그인은 3단계에서 연결)</p>
+          <p className="muted small">모의 로그인: 계정을 고르세요</p>
           <button className="btn kakao" onClick={() => login('new')}>새 카카오 계정으로 로그인</button>
           {accounts.map((a) => (
             <button key={a.userId} className="btn ghost" onClick={() => login(a.userId)}>
@@ -46,8 +56,8 @@ export default function Login() {
           <p className="muted small">관리자 계정은 "관리자(나)"</p>
         </div>
       )}
-      {(err || bootError) && <p className="error">{err || bootError}</p>}
-      {!isMock && <p className="muted small">카카오 닉네임만 사용합니다. 이메일은 받지 않습니다.</p>}
+      {(err || bootError) && <p className="error">{tErr(err || bootError)}</p>}
+      {!isMock && <p className="muted small">{t('nicknameOnly')}</p>}
     </section>
   )
 }

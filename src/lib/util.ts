@@ -11,15 +11,16 @@ export function isVotingOpen(s: Settings, now = Date.now()): boolean {
   return true
 }
 
-export function formatKst(iso: string | null): string {
-  if (!iso) return '별도 안내'
-  return new Intl.DateTimeFormat('ko-KR', {
+export function formatKst(iso: string | null, lang: 'ko' | 'en' = 'ko'): string {
+  if (!iso) return ''
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ko-KR', {
     timeZone: 'Asia/Seoul',
     month: 'long',
     day: 'numeric',
     weekday: 'short',
     hour: 'numeric',
     minute: '2-digit',
+    timeZoneName: lang === 'en' ? 'short' : undefined,
   }).format(new Date(iso))
 }
 

@@ -143,7 +143,7 @@ select tests.as_user('00000000-0000-0000-0000-000000000002');
 create temp table r as select public.get_results() as j;
 select tests.ok((select (j->>'totalVoters')::int = 10 from r), '총 참여자 수');
 select tests.ok((select j->'puskas'->0->>'clipId' = '1' and (j->'puskas'->0->>'votes')::int = 4 from r), '푸스카스 득표순 1위');
-select tests.ok((select j->'puskas'->0->>'scorerName' is not null from r), '결과에서만 득점자 공개');
+select tests.ok((select j->'puskas'->0->>'scorerName' is not null and j->'puskas'->0->>'scorerMemberId' is not null from r), '결과에서만 득점자 공개(이름·id)');
 select tests.ok((select j->'ballon'->0->>'memberId' = '1' and (j->'ballon'->0->>'points')::int = 8 from r), '발롱도르 점수순 1위');
 select tests.ok((
   select (select ord from jsonb_array_elements(j->'ballon') with ordinality e(v, ord) where v->>'memberId' = '14')

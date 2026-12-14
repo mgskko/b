@@ -4,10 +4,12 @@ import { api } from '../lib/api'
 import { clipUrl, isVotingOpen, seededShuffle } from '../lib/util'
 import type { Clip } from '../lib/types'
 import { useApp } from '../state'
-import { Steps } from './Steps'
+import { useI18n } from '../lib/i18n'
+import { Kicker, Steps } from '../components'
 
 export default function Puskas() {
   const { session, draft, setDraft, settings } = useApp()
+  const { t, tErr } = useI18n()
   const nav = useNavigate()
   const [clips, setClips] = useState<Clip[] | null>(null)
   const [err, setErr] = useState('')
@@ -16,6 +18,7 @@ export default function Puskas() {
     api.listClips().then(setClips).catch((e) => setErr(e.message))
   }, [])
 
+  // 사용자마다 다른 순서(새로고침해도 유지)
   const ordered = useMemo(() => (clips && session ? seededShuffle(clips, session.userId) : []), [clips, session])
   const open = settings ? isVotingOpen(settings) : true
 
@@ -28,22 +31,31 @@ export default function Puskas() {
   return (
     <section className="stack">
       <Steps current={1} />
-      <h2>올해의 푸스카스상</h2>
-      <p className="muted">올해 최고의 골 1개를 골라주세요. 득점자는 결과 발표 때 공개됩니다.</p>
-      {!open && <p className="notice">지금은 투표 기간이 아닙니다. 영상 감상만 가능합니다.</p>}
-      {err && <p className="error">{err}</p>}
-      {clips === null && !err && <p className="muted center">불러오는 중…</p>}
-      {ordered.map((c) => (
-        <article key={c.id} className={`card clip ${draft.clipId === c.id ? 'sel' : ''}`}>
-          <div className="clip-head">후보 {c.number}번</div>
-          <video src={clipUrl(c.file)} controls playsInline preload="metadata" onPlay={onPlay} />
-          <button className={`btn ${draft.clipId === c.id ? 'gold' : 'ghost'}`} onClick={() => setDraft({ ...draft, clipId: c.id })}>
-            {draft.clipId === c.id ? '✓ 선택됨' : `${c.number}번 선택`}
-          </button>
-        </article>
-      ))}
+      <header className="pagehead">
+        <Kicker>{t('puskasKicker')}</Kicker>
+        <h2 className="title">{t('puskasTitle')}</h2>
+        <p className="muted">{t('puskasDesc')}</p>
+      </header>
+      {!open && <p className="notice">{t('closedNotice')}</p>}
+      {err && <p className="error">{tErr(err)}</p>}
+      {clips === null && !err && <p className="muted center">{t('loading')}</p>}
+      {ordered.map((c) => {
+        const sel = draft.clipId === c.id
+        return (
+          <article key={c.id} className={`card clip ${sel ? 'sel' : ''}`}>
+            <div className="clip-head">
+              <span className="kicker">{t('nominee')}</span>
+              <span className="clip-no">{String(c.number).padStart(2, '0')}</span>
+            </div>
+            <video src={clipUrl(c.file)} controls playsInline preload="metadata" onPlay={onPlay} />
+            <button className={`btn ${sel ? 'gold' : 'ghost'}`} onClick={() => setDraft({ ...draft, clipId: c.id })}>
+              {sel ? t('picked') : t('pickNo', { n: c.number })}
+            </button>
+          </article>
+        )
+      })}
       <div className="bar">
-        <button className="btn gold" disabled={draft.clipId == null} onClick={() => nav('/vote/ballon')}>다음: 발롱도르</button>
+        <button className="btn gold" disabled={draft.clipId == null} onClick={() => nav('/vote/ballon')}>{t('nextBallon')}</button>
       </div>
     </section>
   )

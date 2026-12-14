@@ -188,6 +188,7 @@ export const mockApi: Api = {
         number: c.number,
         file: c.file,
         votes: d.ballots.filter((b) => b.clipId === c.id).length,
+        scorerMemberId: c.scorerMemberId,
         scorerName: nameOf(c.scorerMemberId),
       }))
       .sort((a, b) => b.votes - a.votes || a.number - b.number)

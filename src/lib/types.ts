@@ -20,6 +20,7 @@ export type PuskasResult = {
   number: number
   file: string
   votes: number
+  scorerMemberId: number
   scorerName: string
 }
 export type BallonResult = {

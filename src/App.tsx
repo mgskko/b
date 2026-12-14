@@ -4,6 +4,8 @@ import { useApp } from './state'
 import { api } from './lib/api'
 import { isMock } from './lib/util'
 import { resetMockDb } from './lib/mockApi'
+import { LangToggle, useI18n } from './lib/i18n'
+import { useNames, useRoster } from './lib/roster'
 import Login from './pages/Login'
 import Join from './pages/Join'
 import Puskas from './pages/Puskas'
@@ -40,18 +42,24 @@ function AdminGuard({ children }: { children: ReactNode }) {
 
 function TopBar() {
   const { session, status, refresh, clearDraft } = useApp()
+  const { t } = useI18n()
+  const names = useNames(useRoster())
   const nav = useNavigate()
   if (!session) return null
   return (
     <header className="topbar">
-      <span className="who">
-        {status.member ? status.member.name : session.nickname}
-        {session.isAdmin && ' · 관리자'}
-      </span>
+      <button className="brandmark" onClick={() => nav('/')} aria-label="home">
+        <span className="dot" aria-hidden />
+        <span className="who">
+          {status.member ? names.main(status.member.id, status.member.name) : session.nickname}
+          {session.isAdmin && <em> · {t('admin_badge')}</em>}
+        </span>
+      </button>
       <span className="topbar-actions">
+        <LangToggle />
         {session.isAdmin && (
           <button className="link" onClick={() => nav('/admin')}>
-            관리
+            {t('admin')}
           </button>
         )}
         <button
@@ -63,7 +71,7 @@ function TopBar() {
             nav('/login')
           }}
         >
-          로그아웃
+          {t('logout')}
         </button>
       </span>
     </header>
@@ -72,6 +80,7 @@ function TopBar() {
 
 export default function App() {
   const { loading } = useApp()
+  const { t } = useI18n()
   return (
     <div className="app">
       {isMock && (
@@ -94,7 +103,7 @@ export default function App() {
       <TopBar />
       <main className="container">
         {loading ? (
-          <p className="muted center">불러오는 중…</p>
+          <p className="muted center">{t('loading')}</p>
         ) : (
           <Routes>
             <Route path="/" element={<Home />} />
