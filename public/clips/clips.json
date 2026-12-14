@@ -1,0 +1,5 @@
+[
+  { "number": 1, "file": "sample1.mp4", "scorerMemberId": 3 },
+  { "number": 2, "file": "sample2.mp4", "scorerMemberId": 7 },
+  { "number": 3, "file": "sample3.mp4", "scorerMemberId": 12 }
+]

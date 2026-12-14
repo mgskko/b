@@ -1,0 +1,290 @@
+// VITE_MOCK=true 전용 가짜 백엔드. 브라우저 localStorage에 저장되며 서버 규칙(RPC)을 흉내 냅니다.
+import { ballonPoints, compareBallon } from './scoring'
+import { BASE, isVotingOpen } from './util'
+import type { AdminClip, AdminMemberRow, Api, BallonResult, Clip, Member, Results, Session, Settings, Submission } from './types'
+
+const KEY = 'bunnies-mock-db-v1'
+const SESSION_KEY = 'bunnies-mock-session-v1'
+export const MOCK_INVITE_CODE = 'BUNNIES2026'
+const ADMIN_USER = 'mock-admin'
+
+type DB = {
+  accounts: Record<string, string> // userId -> 카카오 닉네임
+  members: { id: number; name: string; userId: string | null }[]
+  clips: AdminClip[]
+  voters: number[] // member id (누가 투표했는지만)
+  ballots: { id: string; clipId: number; rank1: number; rank2: number; rank3: number }[] // 누구의 것인지 정보 없음
+  settings: Settings
+  nextClipId: number
+}
+
+let db: DB | null = null
+let loading: Promise<DB> | null = null
+
+// 동시에 여러 번 호출돼도 DB 객체는 하나만 만들도록 프라미스를 공유한다
+function load(): Promise<DB> {
+  if (db) return Promise.resolve(db)
+  return (loading ??= init())
+}
+
+async function init(): Promise<DB> {
+  const raw = localStorage.getItem(KEY)
+  if (raw) {
+    db = JSON.parse(raw) as DB
+    return db
+  }
+  let seed: { number: number; file: string; scorerMemberId: number }[] = []
+  try {
+    seed = await (await fetch(`${BASE}clips/clips.json`)).json()
+  } catch {
+    /* clips.json 없으면 빈 목록 */
+  }
+  db = {
+    accounts: { [ADMIN_USER]: '관리자(나)' },
+    members: Array.from({ length: 19 }, (_, i) => ({
+      id: i + 1,
+      name: `선수${String(i + 1).padStart(2, '0')}`,
+      userId: null,
+    })),
+    clips: seed.map((c, i) => ({ id: i + 1, number: c.number, file: c.file, scorerMemberId: c.scorerMemberId, active: true })),
+    voters: [],
+    ballots: [],
+    settings: {
+      votingOpen: true,
+      closesAt: new Date(Date.now() + 3 * 86400000).toISOString(),
+      resultsPublic: false,
+    },
+    nextClipId: seed.length + 1,
+  }
+  save()
+  return db
+}
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(db))
+}
+const sleep = () => new Promise((r) => setTimeout(r, 120))
+
+function currentUser(): Session | null {
+  const raw = localStorage.getItem(SESSION_KEY)
+  return raw ? (JSON.parse(raw) as Session) : null
+}
+function requireUser(): Session {
+  const u = currentUser()
+  if (!u) throw new Error('로그인이 필요합니다.')
+  return u
+}
+function requireAdmin(): Session {
+  const u = requireUser()
+  if (!u.isAdmin) throw new Error('관리자만 사용할 수 있습니다.')
+  return u
+}
+
+export function resetMockDb() {
+  localStorage.removeItem(KEY)
+  localStorage.removeItem(SESSION_KEY)
+  sessionStorage.clear()
+  db = null
+  loading = null
+}
+
+/** 로그인 화면(모의)에서 쓰는 계정 목록 */
+export async function listMockAccounts(): Promise<{ userId: string; nickname: string; memberName: string | null }[]> {
+  const d = await load()
+  return Object.entries(d.accounts).map(([userId, nickname]) => ({
+    userId,
+    nickname,
+    memberName: d.members.find((m) => m.userId === userId)?.name ?? null,
+  }))
+}
+
+export const mockApi: Api = {
+  async getSession() {
+    await sleep()
+    return currentUser()
+  },
+
+  async signIn(opts) {
+    const d = await load()
+    let userId = opts?.mockAs
+    if (!userId || userId === 'new') {
+      userId = `mock-${Math.random().toString(36).slice(2, 8)}`
+      d.accounts[userId] = `카카오유저${Object.keys(d.accounts).length}`
+      save()
+    }
+    const s: Session = { userId, nickname: d.accounts[userId] ?? '카카오유저', isAdmin: userId === ADMIN_USER }
+    localStorage.setItem(SESSION_KEY, JSON.stringify(s))
+  },
+
+  async signOut() {
+    localStorage.removeItem(SESSION_KEY)
+    sessionStorage.clear()
+  },
+
+  async getMyStatus() {
+    const d = await load()
+    const u = requireUser()
+    const m = d.members.find((x) => x.userId === u.userId)
+    await sleep()
+    return { member: m ? { id: m.id, name: m.name } : null, hasVoted: !!m && d.voters.includes(m.id) }
+  },
+
+  async listMembers(): Promise<Member[]> {
+    const d = await load()
+    requireUser()
+    await sleep()
+    return d.members.map((m) => ({ id: m.id, name: m.name, claimed: m.userId !== null }))
+  },
+
+  async claimMember(code, memberId) {
+    const d = await load()
+    const u = requireUser()
+    await sleep()
+    if (code.trim().toUpperCase() !== MOCK_INVITE_CODE) throw new Error('초대 코드가 올바르지 않습니다.')
+    if (d.members.some((m) => m.userId === u.userId)) throw new Error('이미 멤버와 연결된 계정입니다.')
+    const m = d.members.find((x) => x.id === memberId)
+    if (!m) throw new Error('존재하지 않는 멤버입니다.')
+    if (m.userId) throw new Error('이미 다른 사람이 선택한 이름입니다.')
+    m.userId = u.userId
+    save()
+  },
+
+  async getSettings() {
+    const d = await load()
+    await sleep()
+    return { ...d.settings }
+  },
+
+  async listClips(): Promise<Clip[]> {
+    const d = await load()
+    requireUser()
+    await sleep()
+    // 득점자 정보는 내려주지 않음
+    return d.clips.filter((c) => c.active).map((c) => ({ id: c.id, number: c.number, file: c.file }))
+  },
+
+  async submitVote(sub: Submission) {
+    const d = await load()
+    const u = requireUser()
+    await sleep()
+    const me = d.members.find((m) => m.userId === u.userId)
+    if (!me) throw new Error('멤버 연결이 필요합니다.')
+    if (d.voters.includes(me.id)) throw new Error('이미 투표를 제출했습니다.')
+    if (!isVotingOpen(d.settings)) throw new Error('지금은 투표 기간이 아닙니다.')
+    const ranks = [sub.rank1, sub.rank2, sub.rank3]
+    if (new Set(ranks).size !== 3) throw new Error('1·2·3위는 서로 다른 사람이어야 합니다.')
+    if (ranks.includes(me.id)) throw new Error('본인에게는 투표할 수 없습니다.')
+    if (ranks.some((r) => !d.members.some((m) => m.id === r))) throw new Error('존재하지 않는 멤버입니다.')
+    if (!d.clips.some((c) => c.id === sub.clipId && c.active)) throw new Error('선택할 수 없는 영상입니다.')
+    // 원자적으로: voters와 ballots를 연결 정보 없이 각각 기록
+    d.voters.push(me.id)
+    d.ballots.push({ id: crypto.randomUUID(), clipId: sub.clipId, rank1: sub.rank1, rank2: sub.rank2, rank3: sub.rank3 })
+    save()
+  },
+
+  async getResults(): Promise<Results> {
+    const d = await load()
+    requireUser()
+    await sleep()
+    if (!d.settings.resultsPublic) throw new Error('아직 결과가 공개되지 않았습니다.')
+    const nameOf = (id: number) => d.members.find((m) => m.id === id)?.name ?? '?'
+    const puskas = d.clips
+      .map((c) => ({
+        clipId: c.id,
+        number: c.number,
+        file: c.file,
+        votes: d.ballots.filter((b) => b.clipId === c.id).length,
+        scorerName: nameOf(c.scorerMemberId),
+      }))
+      .sort((a, b) => b.votes - a.votes || a.number - b.number)
+    const ballon: BallonResult[] = d.members
+      .map((m) => {
+        const r1 = d.ballots.filter((b) => b.rank1 === m.id).length
+        const r2 = d.ballots.filter((b) => b.rank2 === m.id).length
+        const r3 = d.ballots.filter((b) => b.rank3 === m.id).length
+        return { memberId: m.id, name: m.name, rank1: r1, rank2: r2, rank3: r3, points: ballonPoints({ rank1: r1, rank2: r2, rank3: r3 }) }
+      })
+      .sort((a, b) => compareBallon(a, b) || a.memberId - b.memberId)
+    return { totalVoters: d.voters.length, puskas, ballon }
+  },
+
+  async adminOverview(): Promise<AdminMemberRow[]> {
+    const d = await load()
+    requireAdmin()
+    await sleep()
+    // 참여 여부만. 누가 누구에게 투표했는지는 구조상 알 수 없음
+    return d.members.map((m) => ({ id: m.id, name: m.name, linked: m.userId !== null, voted: d.voters.includes(m.id) }))
+  },
+
+  async adminSetSettings(patch) {
+    const d = await load()
+    requireAdmin()
+    await sleep()
+    d.settings = { ...d.settings, ...patch }
+    save()
+  },
+
+  async adminUnlinkMember(memberId) {
+    const d = await load()
+    requireAdmin()
+    await sleep()
+    const m = d.members.find((x) => x.id === memberId)
+    if (!m) throw new Error('존재하지 않는 멤버입니다.')
+    if (d.voters.includes(m.id)) throw new Error('이미 투표한 멤버는 연결을 해제할 수 없습니다.')
+    m.userId = null
+    save()
+  },
+
+  async adminListClips() {
+    const d = await load()
+    requireAdmin()
+    await sleep()
+    return d.clips.map((c) => ({ ...c }))
+  },
+
+  async adminAddClip(file, scorerMemberId) {
+    const d = await load()
+    requireAdmin()
+    await sleep()
+    if (!/^[\w.\-가-힣]+\.mp4$/i.test(file)) throw new Error('파일명은 .mp4 로 끝나야 합니다.')
+    if (d.clips.some((c) => c.file === file)) throw new Error('이미 등록된 파일입니다.')
+    if (!d.members.some((m) => m.id === scorerMemberId)) throw new Error('득점자를 선택하세요.')
+    const number = Math.max(0, ...d.clips.map((c) => c.number)) + 1
+    d.clips.push({ id: d.nextClipId++, number, file, scorerMemberId, active: true })
+    save()
+  },
+
+  async adminSetClipActive(clipId, active) {
+    const d = await load()
+    requireAdmin()
+    await sleep()
+    const c = d.clips.find((x) => x.id === clipId)
+    if (!c) throw new Error('존재하지 않는 후보입니다.')
+    if (d.ballots.length > 0) throw new Error('투표가 시작된 뒤에는 후보를 바꿀 수 없습니다.')
+    c.active = active
+    save()
+  },
+}
+
+/** 테스트 전용: 나머지 멤버가 무작위로 투표한 상태를 만든다 (모의 모드에서만 사용) */
+export async function mockFillVotes() {
+  const d = await load()
+  requireAdmin()
+  const clips = d.clips.filter((c) => c.active)
+  for (const m of d.members) {
+    if (d.voters.includes(m.id)) continue
+    const others = d.members.filter((x) => x.id !== m.id).map((x) => x.id)
+    for (let i = others.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[others[i], others[j]] = [others[j], others[i]]
+    }
+    d.voters.push(m.id)
+    d.ballots.push({
+      id: crypto.randomUUID(),
+      clipId: clips[Math.floor(Math.random() * clips.length)].id,
+      rank1: others[0],
+      rank2: others[1],
+      rank3: others[2],
+    })
+  }
+  save()
+}

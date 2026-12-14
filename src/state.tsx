@@ -1,0 +1,69 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { api } from './lib/api'
+import type { MyStatus, Session, Settings } from './lib/types'
+
+export type Draft = { clipId: number | null; rank1: number | null; rank2: number | null; rank3: number | null }
+const EMPTY: Draft = { clipId: null, rank1: null, rank2: null, rank3: null }
+const DRAFT_KEY = 'bunnies-draft-v1'
+
+type Ctx = {
+  loading: boolean
+  session: Session | null
+  status: MyStatus
+  settings: Settings | null
+  draft: Draft
+  setDraft: (d: Draft) => void
+  clearDraft: () => void
+  refresh: () => Promise<void>
+}
+
+const AppCtx = createContext<Ctx>(null as unknown as Ctx)
+export const useApp = () => useContext(AppCtx)
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [loading, setLoading] = useState(true)
+  const [session, setSession] = useState<Session | null>(null)
+  const [status, setStatus] = useState<MyStatus>({ member: null, hasVoted: false })
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const [draft, setDraftState] = useState<Draft>(() => {
+    try {
+      return { ...EMPTY, ...JSON.parse(sessionStorage.getItem(DRAFT_KEY) || '{}') }
+    } catch {
+      return EMPTY
+    }
+  })
+
+  const setDraft = useCallback((d: Draft) => {
+    setDraftState(d)
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d))
+  }, [])
+  const clearDraft = useCallback(() => setDraft(EMPTY), [setDraft])
+
+  const refresh = useCallback(async () => {
+    // 세션·상태·설정을 모두 가져온 뒤 한 번에 반영(중간 상태로 라우트가 흔들리지 않게)
+    const s = await api.getSession()
+    if (s) {
+      const [st, se] = await Promise.all([api.getMyStatus(), api.getSettings()])
+      setSession(s)
+      setStatus(st)
+      setSettings(se)
+    } else {
+      const se = await api.getSettings().catch(() => null)
+      setSession(null)
+      setStatus({ member: null, hasVoted: false })
+      setSettings(se)
+    }
+  }, [])
+
+  useEffect(() => {
+    refresh()
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [refresh])
+
+  const value = useMemo(
+    () => ({ loading, session, status, settings, draft, setDraft, clearDraft, refresh }),
+    [loading, session, status, settings, draft, setDraft, clearDraft, refresh],
+  )
+  return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>
+}
