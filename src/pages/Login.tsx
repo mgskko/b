@@ -43,7 +43,7 @@ export default function Login() {
               {a.memberName ? ` → ${a.memberName}` : ' (이름 미선택)'}
             </button>
           ))}
-          <p className="muted small">초대 코드: <b>BUNNIES2026</b> · 관리자 계정은 "관리자(나)"</p>
+          <p className="muted small">관리자 계정은 "관리자(나)"</p>
         </div>
       )}
       {(err || bootError) && <p className="error">{err || bootError}</p>}

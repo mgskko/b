@@ -35,13 +35,13 @@ insert into auth.users (id) values
   ('00000000-0000-0000-0000-000000000003'),  -- 일반 사용자 3 (멤버 미연결)
   ('00000000-0000-0000-0000-000000000004');  -- 일반 사용자 4
 insert into public.admins values ('00000000-0000-0000-0000-00000000000a');
-update public.settings set invite_code_hash = extensions.crypt('BUNNIES2026', extensions.gen_salt('bf')),
-  voting_open = true, closes_at = now() + interval '1 day';
+update public.settings set voting_open = true, closes_at = now() + interval '1 day';
 
 -- ── 1. 비로그인(anon) ──
 set role anon;
 select tests.as_user(null);
 select tests.throws($$select public.submit_vote(1, 1, 2, 3)$$, 'permission denied', 'anon 은 submit_vote 실행 권한 없음');
+select tests.throws($$select public.claim_member(1)$$, 'permission denied', 'anon 은 이름 선택 불가');
 select tests.throws($$select * from public.ballots$$, 'permission denied', 'anon 은 ballots 직접 조회 불가');
 select tests.ok((select count(*) = 1 from public.get_settings()), 'anon 도 get_settings 는 가능');
 reset role;
@@ -56,7 +56,7 @@ select tests.throws($$select * from public.ballots$$, 'permission denied', 'ball
 select tests.throws($$select * from public.voters$$, 'permission denied', 'voters 직접 조회 불가');
 select tests.throws($$select * from public.members$$, 'permission denied', 'members 직접 조회 불가(user_id 노출 방지)');
 select tests.throws($$select scorer_member_id from public.clips$$, 'permission denied', 'clips 득점자 직접 조회 불가');
-select tests.throws($$select invite_code_hash from public.settings$$, 'permission denied', '초대 코드 해시 조회 불가');
+select tests.throws($$select * from public.settings$$, 'permission denied', 'settings 직접 조회 불가');
 select tests.throws($$insert into public.voters values (1)$$, 'permission denied', 'voters 직접 쓰기 불가');
 select tests.throws($$insert into public.ballots (clip_id, rank1, rank2, rank3) values (1, 1, 2, 3)$$, 'permission denied', 'ballots 직접 쓰기 불가');
 select tests.throws($$update public.members set user_id = auth.uid() where id = 1$$, 'permission denied', 'members 직접 수정 불가');
@@ -65,15 +65,14 @@ select tests.ok(not exists (select 1 from public.list_clips() c where to_jsonb(c
 -- ── 3. 멤버 연결 전 투표 불가 ──
 select tests.throws($$select public.submit_vote(1, 1, 2, 4)$$, '멤버 연결이 필요합니다', '멤버 미연결 상태 투표 거부');
 
--- ── 4. 초대 코드 / 이름 잠금 ──
-select tests.throws($$select public.claim_member('WRONG', 5)$$, '초대 코드가 올바르지 않습니다', '틀린 초대 코드 거부');
-select public.claim_member(' bunnies2026 ', 5);   -- 대소문자/공백 허용
+-- ── 4. 이름 선택 / 잠금 ──
+select public.claim_member(5);
 select tests.ok((select member_id = 5 from public.my_status()), '사용자1 → 멤버5 연결');
-select tests.throws($$select public.claim_member('BUNNIES2026', 6)$$, '이미 멤버와 연결된 계정', '한 계정이 두 멤버 연결 불가');
+select tests.throws($$select public.claim_member(6)$$, '이미 멤버와 연결된 계정', '한 계정이 두 멤버 연결 불가');
 select tests.as_user('00000000-0000-0000-0000-000000000002');
-select tests.throws($$select public.claim_member('BUNNIES2026', 5)$$, '이미 다른 사람이 선택한 이름', '이미 잠긴 이름 선택 불가');
-select tests.throws($$select public.claim_member('BUNNIES2026', 999)$$, '존재하지 않는 멤버', '없는 멤버 선택 불가');
-select public.claim_member('BUNNIES2026', 6);
+select tests.throws($$select public.claim_member(5)$$, '이미 다른 사람이 선택한 이름', '이미 잠긴 이름 선택 불가');
+select tests.throws($$select public.claim_member(999)$$, '존재하지 않는 멤버', '없는 멤버 선택 불가');
+select public.claim_member(6);
 select tests.ok((select claimed from public.list_members() where id = 5), 'list_members 에 잠김 표시');
 
 -- ── 5. 투표 규칙 ──
@@ -119,7 +118,7 @@ select tests.throws($$select public.admin_add_clip('../evil.mp4', 1)$$, '파일�
 
 -- 연결 해제된 사용자2 는 다시 이름을 고를 수 있다
 select tests.as_user('00000000-0000-0000-0000-000000000002');
-select public.claim_member('BUNNIES2026', 7);
+select public.claim_member(7);
 select tests.ok((select member_id = 7 from public.my_status()), '해제 후 다른 이름으로 재연결');
 
 -- ── 8. 결과 비공개/공개 + 동점 판정 ──

@@ -112,8 +112,8 @@ export const supabaseApi: Api = {
 
   listMembers: () => rpc<Member[]>('list_members'),
 
-  async claimMember(code, memberId) {
-    await rpc('claim_member', { p_code: code, p_member_id: memberId })
+  async claimMember(memberId) {
+    await rpc('claim_member', { p_member_id: memberId })
   },
 
   async getSettings(): Promise<Settings> {

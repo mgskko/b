@@ -6,7 +6,6 @@ import type { AdminClip, AdminMemberRow, Api, BallonResult, Clip, Member, Result
 
 const KEY = 'bunnies-mock-db-v2'
 const SESSION_KEY = 'bunnies-mock-session-v1'
-export const MOCK_INVITE_CODE = 'BUNNIES2026'
 const ADMIN_USER = 'mock-admin'
 
 type DB = {
@@ -132,11 +131,10 @@ export const mockApi: Api = {
     return d.members.map((m) => ({ id: m.id, name: m.name, claimed: m.userId !== null }))
   },
 
-  async claimMember(code, memberId) {
+  async claimMember(memberId) {
     const d = await load()
     const u = requireUser()
     await sleep()
-    if (code.trim().toUpperCase() !== MOCK_INVITE_CODE) throw new Error('초대 코드가 올바르지 않습니다.')
     if (d.members.some((m) => m.userId === u.userId)) throw new Error('이미 멤버와 연결된 계정입니다.')
     const m = d.members.find((x) => x.id === memberId)
     if (!m) throw new Error('존재하지 않는 멤버입니다.')

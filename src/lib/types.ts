@@ -46,7 +46,7 @@ export interface Api {
 
   getMyStatus(): Promise<MyStatus>
   listMembers(): Promise<Member[]>
-  claimMember(code: string, memberId: number): Promise<void>
+  claimMember(memberId: number): Promise<void>
 
   getSettings(): Promise<Settings>
   listClips(): Promise<Clip[]>

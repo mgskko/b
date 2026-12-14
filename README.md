@@ -32,7 +32,6 @@ npm run dev:mock
 ```
 
 - 모의 로그인 화면에서 계정을 고릅니다. "관리자(나)"가 관리자 계정입니다.
-- 초대 코드는 `BUNNIES2026`입니다(모의 모드 전용).
 - 관리 화면의 **"나머지 멤버 무작위 투표 채우기"**를 누르면 결과 발표 연출을 바로 볼 수 있습니다.
 - 상단 바의 **초기화**를 누르면 모의 데이터가 지워집니다.
 
@@ -54,7 +53,7 @@ supabase/functions/      (B안) 카카오 로그인 우회용 Edge Function
 화면 흐름은 다음과 같습니다.
 
 ```
-로그인 → 초대 코드 → 이름 선택(잠김) → 푸스카스 → 발롱도르 → 확인·제출 → 완료
+로그인 → 이름 선택(잠김) → 푸스카스 → 발롱도르 → 확인·제출 → 완료
                                               결과(공개 후) / 관리자(/admin)
 ```
 
@@ -74,6 +73,13 @@ supabase/functions/      (B안) 카카오 로그인 우회용 Edge Function
 - **관리자 화면은 참여 여부만 보여 줍니다.** 투표한 사람과 아직 안 한 사람만 보이고, 관리자 RPC는 `ballots`를 읽지 않습니다. 예외인 후보 잠금 확인은 행이 있는지 여부만 봅니다.
 - **영상의 득점자는 결과 공개 전까지 클라이언트로 가지 않습니다.**
 
+### 이름 선택 (초대 코드 없음)
+카카오로 로그인하면 바로 명단에서 이름을 고릅니다. 초대 코드가 없으므로 링크를 아는 카카오 사용자라면 누구나 이름을 고를 수 있습니다. 대신 다음 장치가 있습니다.
+- 한 이름은 한 계정만 잡을 수 있고, 한 계정은 한 이름만 잡을 수 있습니다.
+- 관리자 화면에서 누가 연결됐는지 보고, 잘못된 연결을 해제할 수 있습니다(투표 전까지).
+
+링크는 팀 단톡방에만 공유하세요.
+
 ### 솔직한 한계 (DB에 직접 접근하는 경우)
 Supabase 대시보드(SQL Editor/Table Editor)는 프로젝트 소유자 권한으로 모든 테이블을 볼 수 있습니다. 이 경우 **이론상 누가 무엇을 골랐는지 추정할 수 있습니다.**
 
@@ -91,23 +97,17 @@ Supabase 대시보드(SQL Editor/Table Editor)는 프로젝트 소유자 권한�
 2. 대시보드 **SQL Editor**에서 아래 파일 내용을 **순서대로** 붙여 넣고 실행합니다.
    1. `supabase/migrations/20261214000000_awards.sql`
    2. `supabase/seed.sql`
-3. **초대 코드를 설정**합니다. SQL Editor에서 실행하고, 코드는 원하는 값으로 바꾸세요. 대문자로 저장되며, 입력할 때 대소문자는 구분하지 않습니다.
-   ```sql
-   update public.settings
-      set invite_code_hash = extensions.crypt(upper('여기에코드'), extensions.gen_salt('bf'))
-    where id;
-   ```
-   평문 코드는 DB에 남지 않습니다. 단, SQL Editor 실행 기록에는 남을 수 있습니다.
-4. **API 키를 확인**합니다. 대시보드 **Settings > API Keys**에서 다음 두 값을 확인합니다.
+   3. `supabase/migrations/20261215000000_remove_invite_code.sql` (초대 코드 단계 제거)
+3. **API 키를 확인**합니다. 대시보드 **Settings > API Keys**에서 다음 두 값을 확인합니다.
    - Project URL (`https://xxxx.supabase.co`)
    - **Publishable key** (`sb_publishable_...`, 없으면 기존 anon 키)
 
    **Secret key / service_role 키는 절대 사이트에 넣지 마세요.**
-5. **URL Configuration**(Authentication 메뉴)을 설정합니다.
+4. **URL Configuration**(Authentication 메뉴)을 설정합니다.
    - Site URL: `https://mgskko.github.io/b/`
    - Redirect URLs: `https://mgskko.github.io/b/`, `http://localhost:5173/`
-6. [5. 카카오 로그인 설정](#5-카카오-로그인-설정)을 진행합니다.
-7. **관리자를 등록**합니다. 사이트에서 본인 카카오로 한 번 로그인한 뒤 SQL Editor에서 실행합니다.
+5. [5. 카카오 로그인 설정](#5-카카오-로그인-설정)을 진행합니다.
+6. **관리자를 등록**합니다. 사이트에서 본인 카카오로 한 번 로그인한 뒤 SQL Editor에서 실행합니다.
    ```sql
    -- 최근 가입자 확인 (닉네임으로 본인 찾기)
    select id, raw_user_meta_data->>'name' as name, raw_user_meta_data->>'nickname' as nickname, created_at
@@ -115,7 +115,7 @@ Supabase 대시보드(SQL Editor/Table Editor)는 프로젝트 소유자 권한�
    -- 본인 id 로 관리자 등록
    insert into public.admins (user_id) values ('여기에-본인-uuid');
    ```
-8. 멤버 이름을 바꾸려면 다음을 실행합니다.
+7. 멤버 이름을 바꾸려면 다음을 실행합니다.
    ```sql
    update public.members set name = '새이름' where id = 3;
    ```
@@ -272,7 +272,7 @@ npm run build
 ## 9. 시상식 당일 운영 순서
 
 1. **투표 전**: 후보 영상을 확정하고, 관리 화면에서 마감 시각을 설정한 뒤 **투표 열기** ON.
-2. 단톡방에 **사이트 주소와 초대 코드**를 공유합니다.
+2. 단톡방에 **사이트 주소**를 공유합니다.
 3. 관리 화면 **참여 현황**에서 아직 안 한 사람을 확인하고 독려합니다.
 4. 마감되면 **투표 열기** OFF. 마감 시각이 지나면 자동으로도 막힙니다.
 5. 시상식에서 **결과 공개** ON → 결과 화면에서 **발표 시작**을 누릅니다. 푸스카스 → 발롱도르 3위 → 2위 → 1위 순서로 발표합니다.

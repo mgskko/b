@@ -15,4 +15,3 @@ insert into public.clips (number, file, scorer_member_id) values
   (3, 'sample3.mp4',  9)
 on conflict (file) do nothing;
 
--- 초대 코드는 여기 넣지 않습니다(저장소가 공개라서). README의 "초대 코드 설정"을 따라 SQL Editor에서 직접 설정하세요.
