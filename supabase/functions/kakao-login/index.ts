@@ -1,6 +1,8 @@
 // B안: 카카오 OAuth를 직접 처리해 "닉네임"만 받고 Supabase 세션을 만들어 주는 Edge Function.
 // Supabase Kakao provider가 account_email 을 항상 요청해 KOE205 가 날 때 사용합니다.
 //
+// 사이트는 먼저 {action:'authorize'} 로 카카오 인증 주소를 받고, 돌아온 code 를 {code} 로 보낸다.
+//
 // 필요한 Function Secrets (대시보드 Edge Functions > Secrets 에 직접 입력. 저장소에 넣지 마세요):
 //   KAKAO_REST_KEY        카카오 REST API 키
 //   KAKAO_CLIENT_SECRET   카카오 로그인 클라이언트 시크릿
@@ -20,9 +22,24 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405)
   try {
-    const { code, redirectUri } = await req.json()
+    const body = await req.json()
+    const { code, redirectUri } = body
     const allowed = (Deno.env.get('ALLOWED_REDIRECTS') ?? '').split(',').map((s) => s.trim()).filter(Boolean)
-    if (typeof code !== 'string' || !allowed.includes(redirectUri)) return json({ error: '허용되지 않은 요청입니다.' }, 400)
+    if (!allowed.includes(redirectUri)) return json({ error: '허용되지 않은 주소입니다.' }, 400)
+
+    // 0) 카카오 인증 주소 만들기 (닉네임만 요청). REST API 키를 사이트 설정에 따로 넣지 않아도 되게 서버에서 만든다
+    if (body.action === 'authorize') {
+      if (typeof body.state !== 'string' || body.state.length < 16) return json({ error: '잘못된 요청입니다.' }, 400)
+      const p = new URLSearchParams({
+        client_id: Deno.env.get('KAKAO_REST_KEY')!,
+        redirect_uri: redirectUri,
+        response_type: 'code',
+        scope: 'profile_nickname',
+        state: body.state,
+      })
+      return json({ url: `https://kauth.kakao.com/oauth/authorize?${p}` })
+    }
+    if (typeof code !== 'string') return json({ error: '잘못된 요청입니다.' }, 400)
 
     // 1) 인가 코드 → 카카오 토큰
     const tokenRes = await fetch('https://kauth.kakao.com/oauth/token', {

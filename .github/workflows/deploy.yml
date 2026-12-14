@@ -33,7 +33,6 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_KAKAO_LOGIN: ${{ vars.VITE_KAKAO_LOGIN }}
-          VITE_KAKAO_REST_KEY: ${{ vars.VITE_KAKAO_REST_KEY }}
           # Supabase 주소를 아직 안 넣었으면 모의 모드로 배포(미리보기용)
           VITE_MOCK: ${{ vars.VITE_SUPABASE_URL == '' && 'true' || 'false' }}
         run: npm run build

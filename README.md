@@ -127,8 +127,7 @@ Supabase 대시보드(SQL Editor/Table Editor)는 프로젝트 소유자 권한�
 | `VITE_MOCK` | `false` | 로컬 `.env` 전용. 배포에서는 자동 |
 | `VITE_SUPABASE_URL` | `https://xxxx.supabase.co` | |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...` | 공개돼도 되는 키 |
-| `VITE_KAKAO_LOGIN` | `supabase` (기본) 또는 `edge` | B안을 쓸 때만 `edge` |
-| `VITE_KAKAO_REST_KEY` | 카카오 REST API 키 | `edge`일 때만 필요 |
+| `VITE_KAKAO_LOGIN` | 비워 두기(= `edge`, 기본) 또는 `supabase` | `supabase`는 이메일 동의항목이 있는 비즈 앱에서만 동작 |
 
 로컬에서는 `.env.example`을 `.env`로 복사해서 채웁니다. `.env`는 git에 올라가지 않습니다.
 
@@ -139,7 +138,7 @@ Supabase 대시보드(SQL Editor/Table Editor)는 프로젝트 소유자 권한�
 - **Supabase Auth 소스** (`internal/api/provider/kakao.go`): Kakao provider는 `account_email, profile_image, profile_nickname`을 **항상** 요청합니다. `signInWithOAuth`의 `scopes` 옵션은 이 기본값을 **대체하지 않고 덧붙이기만** 합니다. 그래서 `scopes` 옵션으로는 이메일 요청을 뺄 수 없습니다.
 - **카카오 문서**: 앱에 설정하지 않은 동의항목을 요청하면 **KOE205 (invalid_scope)** 오류가 납니다.
 
-두 문서가 서로 어긋날 수 있어서, **A안으로 먼저 시도하고 KOE205가 나면 B안**으로 바꾸는 구성으로 만들었습니다.
+실제로 A안을 시도했을 때 **KOE205가 발생**해서, 지금은 **B안(Edge Function)이 기본**입니다. A안은 비즈 앱으로 전환해 이메일 동의항목을 설정한 경우에만 쓸 수 있습니다.
 
 ### 공통: 카카오 디벨로퍼스 앱 만들기
 메뉴 이름은 카카오/Supabase 공식 문서 기준입니다.
@@ -150,7 +149,7 @@ Supabase 대시보드(SQL Editor/Table Editor)는 프로젝트 소유자 권한�
 4. **[카카오 로그인] > [사용 설정]**에서 **상태를 ON**으로 바꿉니다. OFF면 KOE004 오류가 납니다.
 5. **[카카오 로그인] > [동의항목]**에서 **닉네임(profile_nickname)**을 설정합니다.
 
-### A안: Supabase Kakao provider (기본, `VITE_KAKAO_LOGIN=supabase`)
+### A안: Supabase Kakao provider (`VITE_KAKAO_LOGIN=supabase`, 비즈 앱 전용)
 1. **[동의항목]**에서 **프로필 사진(profile_image)**도 **선택 동의**로 설정합니다. Supabase가 항상 요청하기 때문이고, 선택 동의라서 사용자는 거부해도 됩니다.
 2. **리다이렉트 URI**를 등록합니다.
    - REST API 키 편집 화면의 **카카오 로그인 리다이렉트 URI**에 입력합니다.
@@ -168,8 +167,8 @@ Supabase 대시보드(SQL Editor/Table Editor)는 프로젝트 소유자 권한�
      - **B안**으로 전환합니다(권장, 이메일 불필요).
      - 또는 비즈 앱으로 전환한 뒤([앱] > [일반] > 비즈니스 정보) 이메일을 **선택 동의**로 설정합니다. 카카오 문서상 일부 동의항목은 **추가 기능 신청(심사)**이 필요합니다.
 
-### B안: Edge Function 우회 (`VITE_KAKAO_LOGIN=edge`, 닉네임만 요청)
-사이트가 카카오 인증 화면을 직접 열고 `scope=profile_nickname`만 요청합니다. 돌아온 인가 코드는 Edge Function `kakao-login`이 처리합니다.
+### B안: Edge Function (기본, 닉네임만 요청)
+사이트가 Edge Function에게서 카카오 인증 주소(`scope=profile_nickname`만 요청)를 받아 엽니다. 돌아온 인가 코드는 Edge Function `kakao-login`이 처리합니다.
 - 카카오 토큰과 닉네임을 받습니다.
 - Supabase 사용자를 만들고, 메일은 보내지 않는 내부 주소 `kakao-<회원번호>@kakao.invalid`를 씁니다.
 - 일회용 로그인 토큰을 돌려줍니다.
@@ -190,11 +189,11 @@ Supabase 대시보드(SQL Editor/Table Editor)는 프로젝트 소유자 권한�
    - `ALLOWED_REDIRECTS` = `https://mgskko.github.io/b/,http://localhost:5173/`
    - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`는 Supabase가 자동으로 넣어 주므로 따로 입력하지 않습니다.
 5. Supabase **Authentication > Sign In / Providers > Email**은 **켜 둬야** 합니다. 일회용 토큰 검증에 쓰입니다.
-   - 대신 **이메일 회원가입(새 사용자 가입)은 끄는 것을 권장**합니다. 다른 사람이 `kakao-…@kakao.invalid` 주소를 선점하는 것을 막기 위해서입니다.
+   - 대신 **새 사용자 가입은 끄는 것을 권장**합니다(Authentication 설정의 "Allow new users to sign up" OFF = `disable_signup`). 관리자 API로 만드는 사용자에는 영향이 없습니다. 다른 사람이 `kakao-…@kakao.invalid` 주소를 선점하는 것을 막기 위해서입니다.
    - 함수도 `app_metadata.kakao_id`가 일치하지 않으면 로그인을 거부합니다.
-6. GitHub Variables에 `VITE_KAKAO_LOGIN=edge`, `VITE_KAKAO_REST_KEY=REST API 키`를 넣고 다시 배포합니다.
+6. GitHub Variables에는 Supabase 주소와 publishable 키만 있으면 됩니다. REST API 키는 함수 비밀값에서 읽습니다.
 
-> B안은 이 환경에서 실제 카카오/Supabase 키로 실행해 보지 못했습니다. 오류가 나면 화면에 표시되는 메시지를 알려 주세요.
+> 카카오 토큰 교환에서 `KOE010 Bad client credentials`가 나오면 `KAKAO_CLIENT_SECRET` 값이 틀린 것입니다. 카카오 [앱] > [플랫폼 키] > [REST API 키]의 클라이언트 시크릿을 다시 복사해 넣으세요.
 
 ### 카카오톡 인앱 브라우저 메모
 - 단톡방 링크는 카카오톡 인앱 브라우저로 열립니다. 로그인 흐름은 같은 창 안에서 이동하는 방식이라 그대로 동작하도록 만들었습니다(팝업 미사용).

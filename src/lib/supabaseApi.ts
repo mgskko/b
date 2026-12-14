@@ -4,9 +4,11 @@ import type { AdminClip, AdminMemberRow, Api, Clip, Member, MyStatus, Results, S
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
-/** 'supabase'(기본): Supabase Kakao provider / 'edge': Edge Function 우회(닉네임만 요청) */
-const LOGIN_MODE = import.meta.env.VITE_KAKAO_LOGIN === 'edge' ? 'edge' : 'supabase'
-const KAKAO_REST_KEY = import.meta.env.VITE_KAKAO_REST_KEY
+/**
+ * 'edge'(기본): Edge Function 으로 카카오 로그인(닉네임만 요청).
+ * 'supabase': Supabase Kakao provider. 이메일 동의항목을 항상 요청해서 비즈 앱이 아니면 KOE205 가 난다.
+ */
+const LOGIN_MODE = import.meta.env.VITE_KAKAO_LOGIN === 'supabase' ? 'supabase' : 'edge'
 
 let client: SupabaseClient | null = null
 function sb(): SupabaseClient {
@@ -82,17 +84,14 @@ export const supabaseApi: Api = {
 
   async signIn() {
     if (LOGIN_MODE === 'edge') {
-      if (!KAKAO_REST_KEY) throw new Error('VITE_KAKAO_REST_KEY 가 설정되지 않았습니다.')
       const state = crypto.randomUUID()
       sessionStorage.setItem('kakao-state', state)
-      const p = new URLSearchParams({
-        client_id: KAKAO_REST_KEY,
-        redirect_uri: siteUrl(),
-        response_type: 'code',
-        scope: 'profile_nickname', // 닉네임만 요청
-        state,
+      // 카카오 인증 주소(닉네임만 요청)는 Edge Function 이 만들어 준다
+      const { data, error } = await sb().functions.invoke('kakao-login', {
+        body: { action: 'authorize', redirectUri: siteUrl(), state },
       })
-      location.assign(`https://kauth.kakao.com/oauth/authorize?${p}`)
+      if (error || !data?.url) throw new Error(data?.error || error?.message || '로그인을 시작하지 못했습니다.')
+      location.assign(data.url)
       return
     }
     const { error } = await sb().auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo: siteUrl() } })
