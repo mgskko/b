@@ -1,0 +1,53 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # 기본 브랜치에 push 됐을 때(또는 수동 실행)만 배포
+    if: github.event_name == 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build
+        env:
+          # 저장소 이름이 경로가 됩니다: https://<사용자>.github.io/<저장소>/
+          VITE_BASE: /${{ github.event.repository.name }}/
+          # Settings > Secrets and variables > Actions > Variables 에 넣은 값 (anon 키는 공개 키라 Variables 사용)
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_KAKAO_LOGIN: ${{ vars.VITE_KAKAO_LOGIN }}
+          VITE_KAKAO_REST_KEY: ${{ vars.VITE_KAKAO_REST_KEY }}
+          # Supabase 주소를 아직 안 넣었으면 모의 모드로 배포(미리보기용)
+          VITE_MOCK: ${{ vars.VITE_SUPABASE_URL == '' && 'true' || 'false' }}
+        run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

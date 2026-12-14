@@ -1,0 +1,4 @@
+# Supabase CLI 설정(선택). 대시보드만 써도 됩니다.
+[functions.kakao-login]
+# 브라우저에서 로그인 전에 호출하므로 JWT 검증을 끕니다(함수 안에서 카카오 코드로 검증).
+verify_jwt = false

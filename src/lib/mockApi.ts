@@ -1,9 +1,10 @@
 // VITE_MOCK=true 전용 가짜 백엔드. 브라우저 localStorage에 저장되며 서버 규칙(RPC)을 흉내 냅니다.
 import { ballonPoints, compareBallon } from './scoring'
 import { BASE, isVotingOpen } from './util'
+import { MOCK_MEMBERS } from './mockMembers'
 import type { AdminClip, AdminMemberRow, Api, BallonResult, Clip, Member, Results, Session, Settings, Submission } from './types'
 
-const KEY = 'bunnies-mock-db-v1'
+const KEY = 'bunnies-mock-db-v2'
 const SESSION_KEY = 'bunnies-mock-session-v1'
 export const MOCK_INVITE_CODE = 'BUNNIES2026'
 const ADMIN_USER = 'mock-admin'
@@ -41,11 +42,7 @@ async function init(): Promise<DB> {
   }
   db = {
     accounts: { [ADMIN_USER]: '관리자(나)' },
-    members: Array.from({ length: 19 }, (_, i) => ({
-      id: i + 1,
-      name: `선수${String(i + 1).padStart(2, '0')}`,
-      userId: null,
-    })),
+    members: MOCK_MEMBERS.map((name, i) => ({ id: i + 1, name, userId: null })),
     clips: seed.map((c, i) => ({ id: i + 1, number: c.number, file: c.file, scorerMemberId: c.scorerMemberId, active: true })),
     voters: [],
     ballots: [],

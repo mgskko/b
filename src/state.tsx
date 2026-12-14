@@ -15,6 +15,7 @@ type Ctx = {
   setDraft: (d: Draft) => void
   clearDraft: () => void
   refresh: () => Promise<void>
+  bootError: string
 }
 
 const AppCtx = createContext<Ctx>(null as unknown as Ctx)
@@ -25,6 +26,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [status, setStatus] = useState<MyStatus>({ member: null, hasVoted: false })
   const [settings, setSettings] = useState<Settings | null>(null)
+  const [bootError, setBootError] = useState('')
   const [draft, setDraftState] = useState<Draft>(() => {
     try {
       return { ...EMPTY, ...JSON.parse(sessionStorage.getItem(DRAFT_KEY) || '{}') }
@@ -57,13 +59,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refresh()
-      .catch(() => {})
+      .catch((e) => setBootError((e as Error).message))
       .finally(() => setLoading(false))
   }, [refresh])
 
   const value = useMemo(
-    () => ({ loading, session, status, settings, draft, setDraft, clearDraft, refresh }),
-    [loading, session, status, settings, draft, setDraft, clearDraft, refresh],
+    () => ({ loading, session, status, settings, draft, setDraft, clearDraft, refresh, bootError }),
+    [loading, session, status, settings, draft, setDraft, clearDraft, refresh, bootError],
   )
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>
 }

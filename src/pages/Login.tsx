@@ -6,7 +6,7 @@ import { listMockAccounts } from '../lib/mockApi'
 import { useApp } from '../state'
 
 export default function Login() {
-  const { session, refresh } = useApp()
+  const { session, refresh, bootError } = useApp()
   const [accounts, setAccounts] = useState<{ userId: string; nickname: string; memberName: string | null }[]>([])
   const [err, setErr] = useState('')
 
@@ -46,7 +46,8 @@ export default function Login() {
           <p className="muted small">초대 코드: <b>BUNNIES2026</b> · 관리자 계정은 "관리자(나)"</p>
         </div>
       )}
-      {err && <p className="error">{err}</p>}
+      {(err || bootError) && <p className="error">{err || bootError}</p>}
+      {!isMock && <p className="muted small">카카오 닉네임만 사용합니다. 이메일은 받지 않습니다.</p>}
     </section>
   )
 }
