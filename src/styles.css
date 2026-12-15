@@ -1,3 +1,16 @@
+/* 넥슨 풋볼고딕(눈누, 상업·웹 사용 가능, 수정 금지). 원본 파일 그대로 public/fonts 에 둡니다. */
+@font-face {
+  font-family: 'NEXON Football Gothic';
+  src: url('/fonts/NEXONFootballGothicLA1.woff') format('woff');
+  font-weight: 100 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'NEXON Football Gothic';
+  src: url('/fonts/NEXONFootballGothicBA1.woff') format('woff');
+  font-weight: 700 900;
+  font-display: swap;
+}
 /* ───────── FC 버니즈 시상식 · 발롱도르 테마 ───────── */
 :root {
   --bg: #07070a;
@@ -15,9 +28,9 @@
   --bronze: #d99a62;
   --bronze2: #8a5531;
   --danger: #ff7a7a;
-  --serif: 'Cormorant Garamond', 'Noto Serif KR', 'Apple SD Gothic Neo', serif;
-  --serif-ko: 'Noto Serif KR', 'Cormorant Garamond', serif;
-  --sans: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', 'Segoe UI', sans-serif;
+  --serif: 'NEXON Football Gothic', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --serif-ko: 'NEXON Football Gothic', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --sans: 'NEXON Football Gothic', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --gold-grad: linear-gradient(180deg, #fff1c1 0%, #f6dc8b 30%, #d4af37 62%, #9b7720 100%);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-variant-numeric: lining-nums; }
@@ -249,7 +262,7 @@ video { width: 100%; border-radius: 12px; background: #000; max-height: 56vh; di
 .envelope::before { content: ''; position: absolute; inset: 0; background: linear-gradient(155deg, transparent 49.6%, rgba(212, 175, 55, 0.35) 50%, transparent 50.4%), linear-gradient(205deg, transparent 49.6%, rgba(212, 175, 55, 0.35) 50%, transparent 50.4%); }
 .seal { position: relative; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; font-size: 22px; color: #1d1500; background: radial-gradient(circle at 35% 30%, #fff1c1, #d4af37 60%, #8a6a1c); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); }
 @keyframes breathe { 0%, 100% { box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 0 6px rgba(212, 175, 55, 0.06); } 50% { box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 0 12px rgba(212, 175, 55, 0.12); } }
-.drumroll { font-family: var(--serif); font-style: italic; font-size: 22px; color: var(--gold2); animation: fadein 1.2s ease both; }
+.drumroll { font-family: var(--serif); font-size: 22px; color: var(--gold2); animation: fadein 1.2s ease both; }
 html[lang='ko'] .drumroll { font-family: var(--serif-ko); font-style: normal; }
 .place {
   width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 16px; border-radius: 20px;
