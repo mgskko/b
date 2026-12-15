@@ -1,0 +1,100 @@
+/* 세로 스냅 피드 */
+.reels {
+  --feed-h: clamp(360px, calc(100dvh - 300px), 800px);
+  height: var(--feed-h); overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain;
+  scrollbar-width: none; border-radius: 20px; margin: 0 -4px;
+}
+.reels::-webkit-scrollbar { display: none; }
+.reel { height: var(--feed-h); scroll-snap-align: start; scroll-snap-stop: always; padding: 0 4px; box-sizing: border-box; }
+.reel-stage {
+  position: relative; height: 100%; border-radius: 20px; overflow: hidden; background: #000;
+  border: 1px solid var(--line); transition: border-color 0.25s, box-shadow 0.25s;
+}
+.reel.sel .reel-stage { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 34px rgba(212, 175, 55, 0.3); }
+.reel video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.reel-shade {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55), transparent 22%, transparent 55%, rgba(0, 0, 0, 0.85));
+}
+
+.reel-top { position: absolute; top: 12px; left: 14px; right: 12px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+.reel-no {
+  font-family: var(--serif); font-size: 38px; font-weight: 700; line-height: 0.9;
+  background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.reel-pos { margin-left: auto; font-size: 12px; color: rgba(255, 255, 255, 0.8); background: rgba(0, 0, 0, 0.45); padding: 3px 9px; border-radius: 999px; }
+.reel-mute {
+  pointer-events: auto; width: 38px; height: 38px; border-radius: 50%; border: 0; cursor: pointer; font-size: 17px;
+  background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(6px);
+}
+
+.reel-paused {
+  position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: 76px; height: 76px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 30px; padding-left: 5px; color: #fff; background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px); pointer-events: none; animation: reel-pop 0.25s ease both;
+}
+.reel-burst {
+  position: absolute; left: 50%; top: 44%; font-size: 96px; pointer-events: none; filter: drop-shadow(0 6px 20px rgba(212, 175, 55, 0.8));
+  animation: reel-burst 0.9s ease-out both;
+}
+@keyframes reel-pop { from { transform: translate(-50%, -50%) scale(0.6); opacity: 0; } }
+@keyframes reel-burst {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+  25% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+  100% { transform: translate(-50%, -90%) scale(1); opacity: 0; }
+}
+
+/* 오른쪽 투표 버튼 */
+.reel-rail { position: absolute; right: 12px; bottom: 96px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.rail-vote { border: 0; background: none; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
+.rail-vote .ball {
+  width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 26px;
+  background: rgba(0, 0, 0, 0.55); border: 1.5px solid rgba(246, 220, 139, 0.7); backdrop-filter: blur(6px); transition: transform 0.15s;
+}
+.rail-vote:active .ball { transform: scale(0.9); }
+.rail-vote.on .ball { background: var(--gold-grad); color: #1d1500; border-color: #fff1c1; font-weight: 800; box-shadow: 0 6px 22px rgba(212, 175, 55, 0.6); animation: reel-pop2 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes reel-pop2 { from { transform: scale(0.7); } }
+.rail-vote small { font-size: 11px; font-weight: 700; text-shadow: 0 1px 6px #000; }
+.rail-vote:disabled { opacity: 0.45; }
+.rail-btn {
+  width: 52px; height: 52px; border-radius: 50%; font-size: 26px; line-height: 1; cursor: pointer; color: #fff;
+  background: rgba(0, 0, 0, 0.55); border: 1.5px solid rgba(246, 220, 139, 0.55); backdrop-filter: blur(6px);
+}
+.rail-btn.gold { background: var(--gold-grad); color: #1d1500; border-color: #fff1c1; }
+.rail-btn:disabled { opacity: 0.35; }
+.rail-count { font-family: var(--serif); font-size: 28px; color: var(--gold2); text-shadow: 0 2px 8px #000; }
+
+/* 하단 캡션 */
+.reel-caption { position: absolute; left: 14px; right: 84px; bottom: 56px; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
+.cap-scorer { font-family: var(--serif-ko); font-size: 24px; font-weight: 900; color: var(--gold2); text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9); }
+.cap-line { font-size: 13px; color: #fff; text-shadow: 0 1px 8px #000; }
+.cap-line.dim { color: rgba(255, 255, 255, 0.7); }
+.cap-hint { margin-top: 8px; font-size: 12px; color: var(--gold2); animation: reel-hint 1.6s ease-in-out infinite; }
+@keyframes reel-hint { 50% { transform: translateY(-4px); opacity: 0.6; } }
+
+/* 시간 막대 */
+.reel-seek { position: absolute; left: 12px; right: 12px; bottom: 8px; display: flex; flex-direction: column; gap: 0; }
+.reel-time { font-size: 11px; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 6px #000; font-variant-numeric: tabular-nums; }
+.reel-seek input[type='range'] {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 0; padding: 0; background: transparent; border: 0; touch-action: none; cursor: pointer;
+  --p: 0%;
+}
+.reel-seek input[type='range']::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--gold) var(--p), rgba(255, 255, 255, 0.28) var(--p));
+}
+.reel-seek input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.28); }
+.reel-seek input[type='range']::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--gold); }
+.reel-seek input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #fff1c1; border: 2px solid var(--gold); box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
+}
+.reel-seek input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff1c1; border: 2px solid var(--gold); }
+
+/* 피드 위 슬림 헤더 */
+.reelhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.reelhead .title { font-size: 24px; }
+.reelhead .muted { font-size: 12px; margin: 2px 0 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cap-hint, .reel-burst, .reel-paused, .rail-vote.on .ball { animation: none; }
+  .reels { scroll-behavior: auto; }
+}
