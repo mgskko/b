@@ -5,7 +5,7 @@ import { rankLabels } from '../lib/scoring'
 import type { BallonResult, Results as R } from '../lib/types'
 import { useI18n } from '../lib/i18n'
 import { useNames, useRoster } from '../lib/roster'
-import { GoldenBall, Jersey, MEDAL, StatLine } from '../components'
+import { GoalMeta, GoldenBall, Jersey, MEDAL, StatLine } from '../components'
 
 // 진행: 소개 → 푸스카스(봉투→공개) → 골든보이 3위 → 2위 → 1위(봉투→공개) → 발롱도르 3위 → 2위 → 1위(봉투→공개) → 전체
 type Stage = 'intro' | 'pEnv' | 'p' | 'g3' | 'g2' | 'gEnv' | 'g1' | 'b3' | 'b2' | 'bEnv' | 'b1' | 'all'
@@ -139,6 +139,7 @@ export default function Results() {
                 <span className="place-rank">{t('winnerGoal', { n: win.number })}</span>
                 <video src={clipUrl(win.file)} controls playsInline preload="metadata" autoPlay muted />
                 <strong className="place-name">⚽ {names.main(win.scorerMemberId, win.scorerName)}</strong>
+                <GoalMeta file={win.file} />
                 <span className="place-pts">{t('votesN', { n: win.votes })}</span>
               </div>
             )

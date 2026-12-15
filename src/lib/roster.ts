@@ -14,7 +14,6 @@ export type Player = {
   goals: number
   assists: number
   crowns: number
-  rating: number
 }
 export type Roster = { updatedAt: string; byId: Map<number, Player> }
 

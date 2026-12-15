@@ -16,8 +16,15 @@ update public.members set golden_boy = true where id in (15, 10, 17, 19, 2, 4, 1
 
 -- 푸스카스 후보: public/clips/clips.json 과 같은 내용으로 맞춰 주세요.
 insert into public.clips (number, file, scorer_member_id) values
-  (1, 'sample1.mp4', 13),
-  (2, 'sample2.mp4', 10),
-  (3, 'sample3.mp4',  9)
+  ( 1, 'goal01.mp4',  8),
+  ( 2, 'goal02.mp4', 13),
+  ( 3, 'goal03.mp4', 14),
+  ( 4, 'goal04.mp4', 11),
+  ( 5, 'goal05.mp4', 17),
+  ( 6, 'goal06.mp4', 10),
+  ( 7, 'goal07.mp4',  3),
+  ( 8, 'goal08.mp4',  9),
+  ( 9, 'goal09.mp4', 19),
+  (10, 'goal10.mp4', 15)
 on conflict (file) do nothing;
 

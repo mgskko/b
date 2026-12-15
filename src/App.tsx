@@ -24,12 +24,11 @@ function Home() {
   return <Navigate to="/vote/puskas" replace />
 }
 
-/** 로그인+멤버 연결(+아직 투표 안 함)을 요구하는 보호 라우트 */
-function Guard({ children, allowVoted = false }: { children: ReactNode; allowVoted?: boolean }) {
+/** 로그인+멤버 연결을 요구하는 보호 라우트. 투표한 사람도 마감 전까지 다시 투표할 수 있다. */
+function Guard({ children }: { children: ReactNode }) {
   const { session, status } = useApp()
   if (!session) return <Navigate to="/login" replace />
   if (!status.member) return <Navigate to="/join" replace />
-  if (status.hasVoted && !allowVoted) return <Navigate to="/done" replace />
   return <>{children}</>
 }
 
@@ -113,8 +112,8 @@ export default function App() {
             <Route path="/vote/ballon" element={<Guard><Ballon /></Guard>} />
             <Route path="/vote/golden" element={<Guard><Golden /></Guard>} />
             <Route path="/vote/review" element={<Guard><Review /></Guard>} />
-            <Route path="/done" element={<Guard allowVoted><Done /></Guard>} />
-            <Route path="/results" element={<Guard allowVoted><Results /></Guard>} />
+            <Route path="/done" element={<Guard><Done /></Guard>} />
+            <Route path="/results" element={<Guard><Results /></Guard>} />
             <Route path="/admin" element={<AdminGuard><Admin /></AdminGuard>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

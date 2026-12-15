@@ -6,7 +6,7 @@ import type { Clip, Member } from '../lib/types'
 import { useApp } from '../state'
 import { useI18n, type TKey } from '../lib/i18n'
 import { useNames, useRoster } from '../lib/roster'
-import { Jersey, Kicker, MEDAL, Steps } from '../components'
+import { GoalMeta, Jersey, Kicker, MEDAL, Steps } from '../components'
 
 export default function Review() {
   const { draft, clearDraft, refresh, settings, status } = useApp()
@@ -81,6 +81,7 @@ export default function Review() {
             <div key={clip.id} className="stack">
               <p className="big-no">{t('nominee')} <b>{String(clip.number).padStart(2, '0')}</b>{n > 1 && <span className="times"> ×{n}</span>}</p>
               <video src={clipUrl(clip.file)} controls playsInline preload="metadata" />
+              <GoalMeta file={clip.file} compact />
             </div>
           ) : (
             <p key={i} className="muted">…</p>
@@ -135,7 +136,7 @@ export default function Review() {
         <div className="modal-bg" role="dialog" aria-modal>
           <div className="modal card stack center">
             <h3>{t('sureTitle')}</h3>
-            <p className="muted">{t('sureDesc')}</p>
+            <p className="muted">{status.hasVoted ? t('sureDescRevote') : t('sureDesc')}</p>
             <button className="btn gold" disabled={busy} onClick={submit}>{busy ? t('submitting') : t('sureYes')}</button>
             <button className="btn ghost" disabled={busy} onClick={() => setModal(false)}>{t('sureNo')}</button>
           </div>

@@ -87,7 +87,22 @@ select tests.throws($$select public.submit_vote(array[1], 2, 3, 999, 15, 17, 19)
 select tests.throws($$select public.submit_vote(array[999], 1, 2, 3, 15, 17, 19)$$, '선택할 수 없는 영상', '없는 영상 거부');
 select public.submit_vote(array[1], 1, 2, 3, 15, 17, 19);
 select tests.ok((select has_voted from public.my_status()), '정상 투표 성공');
-select tests.throws($$select public.submit_vote(array[2], 1, 2, 3, 15, 17, 19)$$, '이미 투표를 제출했습니다', '중복 투표 거부');
+-- 재투표: 이전 표가 새 표로 바뀐다(개수는 그대로)
+reset role;
+create temp table before_rv as select (select count(*) from public.ballots) b, (select count(*) from public.puskas_votes) p,
+  (select count(*) from public.puskas_votes where clip_id = 2) p2;
+grant select on before_rv to authenticated;
+set role authenticated;
+select public.submit_vote(array[2], 1, 3, 2, 15, 17, 19);
+reset role;
+select tests.ok((select (select count(*) from public.ballots) = b and (select count(*) from public.puskas_votes) = p
+                   and (select count(*) from public.puskas_votes where clip_id = 2) = p2 + 1 from before_rv), '재투표: 이전 표가 교체됨');
+select tests.ok((select rank2 = 3 and rank3 = 2 from public.ballots), '재투표: 새 순위로 바뀜');
+set role authenticated;
+select public.submit_vote(array[1], 1, 2, 3, 15, 17, 19);  -- 아래 결과 테스트를 위해 원래 표로 되돌림
+reset role;
+select tests.ok((select count(*) = 1 from public.puskas_votes) and (select count(*) = 1 from public.ballots), '재투표 두 번 해도 표는 1개');
+set role authenticated;
 
 -- ── 6. 마감/닫힘 ──
 reset role;
@@ -175,8 +190,8 @@ select tests.ok((select data_type = 'uuid' and column_default like '%gen_random_
   from information_schema.columns where table_schema = 'public' and table_name = 'ballots' and column_name = 'id'), 'ballots.id 는 랜덤 uuid');
 select tests.ok((select array_agg(column_name::text order by ordinal_position) = array['id','clip_id']
   from information_schema.columns where table_schema = 'public' and table_name = 'puskas_votes'), 'puskas_votes 컬럼: id, clip_id 뿐(투표자·투표지와 연결 없음)');
-select tests.ok((select array_agg(column_name::text) = array['member_id']
-  from information_schema.columns where table_schema = 'public' and table_name = 'voters'), 'voters 컬럼: member_id 뿐(시각 없음)');
+select tests.ok((select array_agg(column_name::text order by ordinal_position) = array['member_id','ballot_id','puskas_ids']
+  from information_schema.columns where table_schema = 'public' and table_name = 'voters'), 'voters 컬럼: member_id + 재투표용 연결(시각 없음)');
 select tests.ok(not exists (select 1 from information_schema.table_constraints tc
   join information_schema.constraint_column_usage u using (constraint_name)
   where tc.table_name in ('ballots','voters') and tc.constraint_type = 'FOREIGN KEY'
