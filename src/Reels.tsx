@@ -102,7 +102,15 @@ function Reel({ clip, i, total, active, near, muted, onToggleMute, count, multi,
   const scrubbing = useRef(false)
   const lastTap = useRef(0)
   const [paused, setPaused] = useState(false)
-  const [burst, setBurst] = useState(0) // 더블탭 효과를 다시 재생하기 위한 키
+  const [burst, setBurst] = useState(0) // 투표 효과를 다시 재생하기 위한 키
+  const [toast, setToast] = useState<{ k: number; text: string; warn?: boolean } | null>(null)
+  const timer = useRef<number>(0)
+  const say = (text: string, warn = false) => {
+    setToast({ k: Date.now(), text, warn })
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setToast(null), 1800)
+  }
+  useEffect(() => () => window.clearTimeout(timer.current), [])
   const g = goalOf(clip.file)
   const nm = (p: { ko: string; en: string }) => (lang === 'en' ? p.en : p.ko)
   const sel = count > 0
@@ -154,11 +162,24 @@ function Reel({ clip, i, total, active, near, muted, onToggleMute, count, multi,
   }
 
   const vote = () => {
-    if (!open) return
+    if (!open) {
+      say(t('closedToast'), true) // 투표가 닫혀 있어도 눌렀을 때 이유를 알려 준다
+      navigator.vibrate?.(60)
+      return
+    }
     if (multi) {
-      if (canAdd) onAdd()
-    } else onPick()
+      if (!canAdd) {
+        say(t('noVotesLeft'), true)
+        return
+      }
+      onAdd()
+      say(t('votedToastMulti', { n: clip.number }))
+    } else {
+      onPick()
+      say(t('votedToast', { n: clip.number }))
+    }
     setBurst((b) => b + 1)
+    navigator.vibrate?.(30)
   }
 
   const onTap = () => {
@@ -207,16 +228,19 @@ function Reel({ clip, i, total, active, near, muted, onToggleMute, count, multi,
 
         {paused && active && <span className="reel-paused" aria-hidden>▶</span>}
         {burst > 0 && <span key={burst} className="reel-burst" aria-hidden>⚽</span>}
+        {burst > 0 && <span key={`f${burst}`} className="reel-flash" aria-hidden />}
+        {toast && <div key={toast.k} className={`reel-toast ${toast.warn ? 'warn' : ''}`} role="status">{toast.text}</div>}
+        {sel && <span className="reel-mine" aria-hidden>{multi ? `×${count}` : t('mine')}</span>}
 
         <div className="reel-rail">
           {multi ? (
             <>
-              <button className="rail-btn gold" disabled={!open || !canAdd} onClick={onAdd} aria-label={t('addVote')}>+</button>
+              <button className="rail-btn gold" onClick={vote} aria-label={t('addVote')}>+</button>
               <b className="rail-count">{count}</b>
-              <button className="rail-btn" disabled={count === 0} onClick={onRemove} aria-label={t('removeVote')}>−</button>
+              <button className="rail-btn" disabled={count === 0} onClick={() => { onRemove(); say(t('removedToast', { n: clip.number })) }} aria-label={t('removeVote')}>−</button>
             </>
           ) : (
-            <button className={`rail-vote ${sel ? 'on' : ''}`} disabled={!open} onClick={onPick} aria-pressed={sel}>
+            <button className={`rail-vote ${sel ? 'on' : ''} ${open ? '' : 'closed'}`} onClick={vote} aria-pressed={sel}>
               <span className="ball">{sel ? '✓' : '⚽'}</span>
               <small>{sel ? t('votedBtn') : t('voteBtn')}</small>
             </button>
