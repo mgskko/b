@@ -287,3 +287,9 @@ html[lang='ko'] .place-name { font-family: var(--serif-ko); font-weight: 900; }
   .gball, .envelope, .place, .drumroll { animation: none; }
   .confetti { display: none; }
 }
+
+/* 푸스카스 여러 표(서현석) */
+.counter { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.counter .btn { width: 64px; min-height: 48px; font-size: 24px; padding: 0; }
+.counter b { font-family: var(--serif); font-size: 32px; min-width: 36px; text-align: center; color: var(--gold2); }
+.times { color: var(--gold2); font-family: var(--serif); }

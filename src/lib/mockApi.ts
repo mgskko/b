@@ -1,19 +1,20 @@
 // VITE_MOCK=true 전용 가짜 백엔드. 브라우저 localStorage에 저장되며 서버 규칙(RPC)을 흉내 냅니다.
 import { ballonPoints, compareBallon } from './scoring'
 import { BASE, isVotingOpen } from './util'
-import { MOCK_MEMBERS } from './mockMembers'
+import { MOCK_GOLDEN, MOCK_MEMBERS, MOCK_NOT_BALLON, MOCK_PUSKAS_VOTES } from './mockMembers'
 import type { AdminClip, AdminMemberRow, Api, BallonResult, Clip, Member, Results, Session, Settings, Submission } from './types'
 
-const KEY = 'bunnies-mock-db-v2'
+const KEY = 'bunnies-mock-db-v3'
 const SESSION_KEY = 'bunnies-mock-session-v1'
 const ADMIN_USER = 'mock-admin'
 
 type DB = {
   accounts: Record<string, string> // userId -> 카카오 닉네임
-  members: { id: number; name: string; userId: string | null }[]
+  members: { id: number; name: string; userId: string | null; ballonEligible: boolean; goldenBoy: boolean; puskasVotes: number }[]
   clips: AdminClip[]
   voters: number[] // member id (누가 투표했는지만)
-  ballots: { id: string; clipId: number; rank1: number; rank2: number; rank3: number }[] // 누구의 것인지 정보 없음
+  ballots: { id: string; rank1: number; rank2: number; rank3: number; g1: number; g2: number; g3: number }[] // 누구의 것인지 정보 없음
+  puskasVotes: { id: string; clipId: number }[] // 투표지와도 연결 없음
   settings: Settings
   nextClipId: number
 }
@@ -41,10 +42,18 @@ async function init(): Promise<DB> {
   }
   db = {
     accounts: { [ADMIN_USER]: '관리자(나)' },
-    members: MOCK_MEMBERS.map((name, i) => ({ id: i + 1, name, userId: null })),
+    members: MOCK_MEMBERS.map((name, i) => ({
+      id: i + 1,
+      name,
+      userId: null,
+      ballonEligible: !MOCK_NOT_BALLON.includes(name),
+      goldenBoy: MOCK_GOLDEN.includes(name),
+      puskasVotes: MOCK_PUSKAS_VOTES[name] ?? 1,
+    })),
     clips: seed.map((c, i) => ({ id: i + 1, number: c.number, file: c.file, scorerMemberId: c.scorerMemberId, active: true })),
     voters: [],
     ballots: [],
+    puskasVotes: [],
     settings: {
       votingOpen: true,
       closesAt: new Date(Date.now() + 3 * 86400000).toISOString(),
@@ -128,7 +137,14 @@ export const mockApi: Api = {
     const d = await load()
     requireUser()
     await sleep()
-    return d.members.map((m) => ({ id: m.id, name: m.name, claimed: m.userId !== null }))
+    return d.members.map((m) => ({
+      id: m.id,
+      name: m.name,
+      claimed: m.userId !== null,
+      ballonEligible: m.ballonEligible,
+      goldenBoy: m.goldenBoy,
+      puskasVotes: m.puskasVotes,
+    }))
   },
 
   async claimMember(memberId) {
@@ -165,17 +181,23 @@ export const mockApi: Api = {
     if (!me) throw new Error('멤버 연결이 필요합니다.')
     if (d.voters.includes(me.id)) throw new Error('이미 투표를 제출했습니다.')
     if (!isVotingOpen(d.settings)) throw new Error('지금은 투표 기간이 아닙니다.')
-    const ranks = [sub.rank1, sub.rank2, sub.rank3]
-    if (new Set(ranks).size !== 3) throw new Error('1·2·3위는 서로 다른 사람이어야 합니다.')
-    if (ranks.includes(me.id)) throw new Error('본인에게는 투표할 수 없습니다.')
-    if (ranks.some((r) => !d.members.some((m) => m.id === r))) throw new Error('존재하지 않는 멤버입니다.')
-    if (!d.clips.some((c) => c.id === sub.clipId && c.active)) throw new Error('선택할 수 없는 영상입니다.')
-    // 원자적으로: voters와 ballots를 연결 정보 없이 각각 기록
+    if (sub.clipIds.length !== me.puskasVotes || sub.clipIds.some((c) => c == null)) throw new Error('모든 항목을 선택해야 합니다.')
+    if (sub.clipIds.some((cid) => !d.clips.some((c) => c.id === cid && c.active))) throw new Error('선택할 수 없는 영상입니다.')
+    const check = (ids: number[], pool: 'ballonEligible' | 'goldenBoy', msg: string) => {
+      if (ids.some((x) => x == null)) throw new Error('모든 항목을 선택해야 합니다.')
+      if (new Set(ids).size !== 3) throw new Error('1·2·3위는 서로 다른 사람이어야 합니다.')
+      if (ids.includes(me.id)) throw new Error('본인에게는 투표할 수 없습니다.')
+      if (ids.some((r) => !d.members.some((m) => m.id === r))) throw new Error('존재하지 않는 멤버입니다.')
+      if (ids.some((r) => !d.members.find((m) => m.id === r)![pool])) throw new Error(msg)
+    }
+    check([sub.rank1, sub.rank2, sub.rank3], 'ballonEligible', '발롱도르 후보가 아닌 멤버입니다.')
+    check([sub.g1, sub.g2, sub.g3], 'goldenBoy', '골든보이 후보가 아닌 멤버입니다.')
+    // 원자적으로: voters, ballots, puskasVotes 를 서로 연결 정보 없이 각각 기록
     d.voters.push(me.id)
-    d.ballots.push({ id: crypto.randomUUID(), clipId: sub.clipId, rank1: sub.rank1, rank2: sub.rank2, rank3: sub.rank3 })
+    d.ballots.push({ id: crypto.randomUUID(), rank1: sub.rank1, rank2: sub.rank2, rank3: sub.rank3, g1: sub.g1, g2: sub.g2, g3: sub.g3 })
+    for (const clipId of sub.clipIds) d.puskasVotes.push({ id: crypto.randomUUID(), clipId })
     save()
   },
-
   async getResults(): Promise<Results> {
     const d = await load()
     requireUser()
@@ -187,20 +209,24 @@ export const mockApi: Api = {
         clipId: c.id,
         number: c.number,
         file: c.file,
-        votes: d.ballots.filter((b) => b.clipId === c.id).length,
+        votes: d.puskasVotes.filter((v) => v.clipId === c.id).length,
         scorerMemberId: c.scorerMemberId,
         scorerName: nameOf(c.scorerMemberId),
       }))
       .sort((a, b) => b.votes - a.votes || a.number - b.number)
-    const ballon: BallonResult[] = d.members
-      .map((m) => {
-        const r1 = d.ballots.filter((b) => b.rank1 === m.id).length
-        const r2 = d.ballots.filter((b) => b.rank2 === m.id).length
-        const r3 = d.ballots.filter((b) => b.rank3 === m.id).length
-        return { memberId: m.id, name: m.name, rank1: r1, rank2: r2, rank3: r3, points: ballonPoints({ rank1: r1, rank2: r2, rank3: r3 }) }
-      })
-      .sort((a, b) => compareBallon(a, b) || a.memberId - b.memberId)
-    return { totalVoters: d.voters.length, puskas, ballon }
+    const tally = (pool: 'ballonEligible' | 'goldenBoy', k: ['rank1' | 'g1', 'rank2' | 'g2', 'rank3' | 'g3']): BallonResult[] =>
+      d.members
+        .filter((m) => m[pool])
+        .map((m) => {
+          const r1 = d.ballots.filter((b) => b[k[0]] === m.id).length
+          const r2 = d.ballots.filter((b) => b[k[1]] === m.id).length
+          const r3 = d.ballots.filter((b) => b[k[2]] === m.id).length
+          return { memberId: m.id, name: m.name, rank1: r1, rank2: r2, rank3: r3, points: ballonPoints({ rank1: r1, rank2: r2, rank3: r3 }) }
+        })
+        .sort((a, b) => compareBallon(a, b) || a.memberId - b.memberId)
+    const ballon = tally('ballonEligible', ['rank1', 'rank2', 'rank3'])
+    const golden = tally('goldenBoy', ['g1', 'g2', 'g3'])
+    return { totalVoters: d.voters.length, puskas, ballon, golden }
   },
 
   async adminOverview(): Promise<AdminMemberRow[]> {
@@ -266,21 +292,23 @@ export async function mockFillVotes() {
   const d = await load()
   requireAdmin()
   const clips = d.clips.filter((c) => c.active)
+  const pick = (pool: number[], n: number) => {
+    const a = [...pool]
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[a[i], a[j]] = [a[j], a[i]]
+    }
+    return a.slice(0, n)
+  }
   for (const m of d.members) {
     if (d.voters.includes(m.id)) continue
-    const others = d.members.filter((x) => x.id !== m.id).map((x) => x.id)
-    for (let i = others.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[others[i], others[j]] = [others[j], others[i]]
-    }
+    const [r1, r2, r3] = pick(d.members.filter((x) => x.id !== m.id && x.ballonEligible).map((x) => x.id), 3)
+    const [g1, g2, g3] = pick(d.members.filter((x) => x.id !== m.id && x.goldenBoy).map((x) => x.id), 3)
     d.voters.push(m.id)
-    d.ballots.push({
-      id: crypto.randomUUID(),
-      clipId: clips[Math.floor(Math.random() * clips.length)].id,
-      rank1: others[0],
-      rank2: others[1],
-      rank3: others[2],
-    })
+    d.ballots.push({ id: crypto.randomUUID(), rank1: r1, rank2: r2, rank3: r3, g1, g2, g3 })
+    for (let i = 0; i < m.puskasVotes; i++) {
+      d.puskasVotes.push({ id: crypto.randomUUID(), clipId: clips[Math.floor(Math.random() * clips.length)].id })
+    }
   }
   save()
 }

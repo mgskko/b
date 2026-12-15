@@ -16,9 +16,9 @@ export function Kicker({ children }: { children: ReactNode }) {
   return <p className="kicker">{children}</p>
 }
 
-export function Steps({ current }: { current: 1 | 2 | 3 }) {
+export function Steps({ current }: { current: 1 | 2 | 3 | 4 }) {
   const { t } = useI18n()
-  const labels = [t('stepPuskas'), t('stepBallon'), t('stepReview')]
+  const labels = [t('stepPuskas'), t('stepBallon'), t('stepGolden'), t('stepReview')]
   return (
     <ol className="steps">
       {labels.map((l, i) => (

@@ -2,9 +2,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api } from './lib/api'
 import type { MyStatus, Session, Settings } from './lib/types'
 
-export type Draft = { clipId: number | null; rank1: number | null; rank2: number | null; rank3: number | null }
-const EMPTY: Draft = { clipId: null, rank1: null, rank2: null, rank3: null }
-const DRAFT_KEY = 'bunnies-draft-v1'
+export type Draft = {
+  clipIds: number[] // 고른 푸스카스 영상(표 수만큼, 중복 가능)
+  rank1: number | null
+  rank2: number | null
+  rank3: number | null
+  g1: number | null // 골든보이
+  g2: number | null
+  g3: number | null
+}
+const EMPTY: Draft = { clipIds: [], rank1: null, rank2: null, rank3: null, g1: null, g2: null, g3: null }
+const DRAFT_KEY = 'bunnies-draft-v2'
 
 type Ctx = {
   loading: boolean

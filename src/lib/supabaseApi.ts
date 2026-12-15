@@ -1,6 +1,6 @@
 // 실제 Supabase 백엔드. 모든 데이터 접근은 RPC(security definer)로만 합니다.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { AdminClip, AdminMemberRow, Api, Clip, Member, MyStatus, Results, Session, Settings } from './types'
+import type { AdminClip, AdminMemberRow, Api, BallonResult, Clip, Member, MyStatus, Results, Session, Settings } from './types'
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -70,6 +70,8 @@ function handleRedirect(): Promise<void> {
   })())
 }
 
+const num = (b: BallonResult): BallonResult => ({ ...b, points: +b.points, rank1: +b.rank1, rank2: +b.rank2, rank3: +b.rank3 })
+
 export const supabaseApi: Api = {
   async getSession(): Promise<Session | null> {
     await handleRedirect()
@@ -109,7 +111,19 @@ export const supabaseApi: Api = {
     return { member: r?.member_id ? { id: r.member_id, name: r.member_name! } : null, hasVoted: !!r?.has_voted }
   },
 
-  listMembers: () => rpc<Member[]>('list_members'),
+  async listMembers(): Promise<Member[]> {
+    const rows = await rpc<
+      { id: number; name: string; claimed: boolean; ballon_eligible: boolean; golden_boy: boolean; puskas_votes: number }[]
+    >('list_members')
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      claimed: r.claimed,
+      ballonEligible: r.ballon_eligible,
+      goldenBoy: r.golden_boy,
+      puskasVotes: r.puskas_votes,
+    }))
+  },
 
   async claimMember(memberId) {
     await rpc('claim_member', { p_member_id: memberId })
@@ -124,7 +138,15 @@ export const supabaseApi: Api = {
   listClips: () => rpc<Clip[]>('list_clips'),
 
   async submitVote(s) {
-    await rpc('submit_vote', { p_clip_id: s.clipId, p_rank1: s.rank1, p_rank2: s.rank2, p_rank3: s.rank3 })
+    await rpc('submit_vote', {
+      p_clip_ids: s.clipIds,
+      p_rank1: s.rank1,
+      p_rank2: s.rank2,
+      p_rank3: s.rank3,
+      p_g1: s.g1,
+      p_g2: s.g2,
+      p_g3: s.g3,
+    })
   },
 
   async getResults(): Promise<Results> {
@@ -132,7 +154,8 @@ export const supabaseApi: Api = {
     return {
       totalVoters: Number(r.totalVoters),
       puskas: r.puskas.map((p) => ({ ...p, votes: Number(p.votes) })),
-      ballon: r.ballon.map((b) => ({ ...b, points: +b.points, rank1: +b.rank1, rank2: +b.rank2, rank3: +b.rank3 })),
+      ballon: r.ballon.map(num),
+      golden: (r.golden ?? []).map(num),
     }
   },
 

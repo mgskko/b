@@ -9,7 +9,7 @@ import { useNames, useRoster } from '../lib/roster'
 import { Jersey, Kicker, MEDAL, Steps } from '../components'
 
 export default function Review() {
-  const { draft, clearDraft, refresh, settings } = useApp()
+  const { draft, clearDraft, refresh, settings, status } = useApp()
   const { t, tErr } = useI18n()
   const roster = useRoster()
   const names = useNames(roster)
@@ -25,11 +25,13 @@ export default function Review() {
     api.listMembers().then(setMembers)
   }, [])
 
-  const { clipId, rank1, rank2, rank3 } = draft
-  if (clipId == null) return <Navigate to="/vote/puskas" replace />
+  const { clipIds, rank1, rank2, rank3, g1, g2, g3 } = draft
+  const myVotes = members.find((m) => m.id === status.member?.id)?.puskasVotes ?? 1
+  if (clipIds.length === 0 || (members.length > 0 && clipIds.length !== myVotes)) return <Navigate to="/vote/puskas" replace />
   if (rank1 == null || rank2 == null || rank3 == null) return <Navigate to="/vote/ballon" replace />
+  if (g1 == null || g2 == null || g3 == null) return <Navigate to="/vote/golden" replace />
 
-  const clip = clips.find((c) => c.id === clipId)
+  const picked = [...new Set(clipIds)].map((id) => ({ clip: clips.find((c) => c.id === id), n: clipIds.filter((x) => x === id).length }))
   const nameOf = (id: number) => {
     const m = members.find((x) => x.id === id)
     return m ? names.main(m.id, m.name) : '…'
@@ -40,7 +42,7 @@ export default function Review() {
     setBusy(true)
     setErr('')
     try {
-      await api.submitVote({ clipId, rank1, rank2, rank3 })
+      await api.submitVote({ clipIds, rank1, rank2, rank3, g1, g2, g3 })
       clearDraft()
       await refresh()
       nav('/done', { replace: true })
@@ -58,10 +60,11 @@ export default function Review() {
     { n: 2, id: rank2, label: 'rank2' },
     { n: 3, id: rank3, label: 'rank3' },
   ]
+  const grows = [g1, g2, g3].map((id, i) => ({ n: (i + 1) as 1 | 2 | 3, id }))
 
   return (
     <section className="stack">
-      <Steps current={3} />
+      <Steps current={4} />
       <header className="pagehead">
         <Kicker>{t('brand')} · {t('season')}</Kicker>
         <h2 className="title">{t('reviewTitle')}</h2>
@@ -73,13 +76,15 @@ export default function Review() {
           <button className="link" onClick={() => nav('/vote/puskas')}>{t('edit')}</button>
         </div>
         <h3>{t('puskasTitle')}</h3>
-        {clip ? (
-          <>
-            <p className="big-no">{t('nominee')} <b>{String(clip.number).padStart(2, '0')}</b></p>
-            <video src={clipUrl(clip.file)} controls playsInline preload="metadata" />
-          </>
-        ) : (
-          <p className="muted">…</p>
+        {picked.map(({ clip, n }, i) =>
+          clip ? (
+            <div key={clip.id} className="stack">
+              <p className="big-no">{t('nominee')} <b>{String(clip.number).padStart(2, '0')}</b>{n > 1 && <span className="times"> ×{n}</span>}</p>
+              <video src={clipUrl(clip.file)} controls playsInline preload="metadata" />
+            </div>
+          ) : (
+            <p key={i} className="muted">…</p>
+          ),
         )}
       </div>
 
@@ -91,6 +96,24 @@ export default function Review() {
         <h3>{t('ballonTitle')}</h3>
         <ol className="final">
           {rows.map((r) => (
+            <li key={r.n} className={MEDAL[r.n]}>
+              <span className="medal">{r.n}</span>
+              <Jersey p={roster?.byId.get(r.id)} />
+              <span className="fname">{nameOf(r.id)}</span>
+              <small>{t('ptsN', { n: 4 - r.n })}</small>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div className="card ballot stack">
+        <div className="ballot-head">
+          <span className="kicker">{t('goldenKicker')}</span>
+          <button className="link" onClick={() => nav('/vote/golden')}>{t('edit')}</button>
+        </div>
+        <h3>{t('goldenTitle')}</h3>
+        <ol className="final">
+          {grows.map((r) => (
             <li key={r.n} className={MEDAL[r.n]}>
               <span className="medal">{r.n}</span>
               <Jersey p={roster?.byId.get(r.id)} />

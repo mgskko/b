@@ -7,15 +7,21 @@ import { useI18n, type TKey } from '../lib/i18n'
 import { useNames, useRoster, type Group } from '../lib/roster'
 import { Jersey, Kicker, MEDAL, StatLine, Steps } from '../components'
 
-type Key = 'rank1' | 'rank2' | 'rank3'
-const SLOTS: { key: Key; n: 1 | 2 | 3; label: TKey }[] = [
-  { key: 'rank1', n: 1, label: 'rank1' },
-  { key: 'rank2', n: 2, label: 'rank2' },
-  { key: 'rank3', n: 3, label: 'rank3' },
-]
+type Kind = 'ballon' | 'golden'
+type Key = 'rank1' | 'rank2' | 'rank3' | 'g1' | 'g2' | 'g3'
+const LABELS: TKey[] = ['rank1', 'rank2', 'rank3']
+const KEYS: Record<Kind, [Key, Key, Key]> = { ballon: ['rank1', 'rank2', 'rank3'], golden: ['g1', 'g2', 'g3'] }
 const GROUPS: (Group | 'ALL')[] = ['ALL', 'GK', 'DF', 'MF', 'FW']
 
 export default function Ballon() {
+  return <RankVote kind="ballon" />
+}
+export function Golden() {
+  return <RankVote kind="golden" />
+}
+
+/** 발롱도르·골든보이 공용: 본인을 제외한 후보 중 1·2·3위 선택 */
+function RankVote({ kind }: { kind: Kind }) {
   const { status, draft, setDraft } = useApp()
   const { t, tErr } = useI18n()
   const roster = useRoster()
@@ -24,13 +30,17 @@ export default function Ballon() {
   const [members, setMembers] = useState<Member[]>([])
   const [err, setErr] = useState('')
   const [group, setGroup] = useState<Group | 'ALL'>('ALL')
+  const SLOTS = KEYS[kind].map((key, i) => ({ key, n: (i + 1) as 1 | 2 | 3, label: LABELS[i] }))
 
   useEffect(() => {
     api.listMembers().then(setMembers).catch((e) => setErr(e.message))
   }, [])
 
-  const candidates = useMemo(() => members.filter((m) => m.id !== status.member?.id), [members, status.member]) // 본인 제외
-  const shown = candidates.filter((m) => group === 'ALL' || roster?.byId.get(m.id)?.group === group)
+  const candidates = useMemo(
+    () => members.filter((m) => m.id !== status.member?.id && (kind === 'ballon' ? m.ballonEligible : m.goldenBoy)), // 본인·비후보 제외
+    [members, status.member, kind],
+  )
+  const shown = candidates.filter((m) => kind === 'golden' || group === 'ALL' || roster?.byId.get(m.id)?.group === group)
   const nameOf = (id: number | null) => {
     const m = members.find((x) => x.id === id)
     return m ? names.main(m.id, m.name) : null
@@ -43,15 +53,15 @@ export default function Ballon() {
     next[key] = draft[key] === id ? null : id // 같은 버튼을 다시 누르면 해제
     setDraft(next)
   }
-  const ready = draft.rank1 != null && draft.rank2 != null && draft.rank3 != null
+  const ready = KEYS[kind].every((k) => draft[k] != null)
 
   return (
     <section className="stack">
-      <Steps current={2} />
+      <Steps current={kind === 'ballon' ? 2 : 3} />
       <header className="pagehead">
-        <Kicker>{t('ballonKicker')}</Kicker>
-        <h2 className="title">{t('ballonTitle')}</h2>
-        <p className="muted">{t('ballonDesc', { n: candidates.length || 18 })}</p>
+        <Kicker>{t(kind === 'ballon' ? 'ballonKicker' : 'goldenKicker')}</Kicker>
+        <h2 className="title">{t(kind === 'ballon' ? 'ballonTitle' : 'goldenTitle')}</h2>
+        <p className="muted">{t(kind === 'ballon' ? 'ballonDesc' : 'goldenDesc', { n: candidates.length || (kind === 'ballon' ? 18 : 6) })}</p>
       </header>
 
       <div className="podium">
@@ -70,6 +80,7 @@ export default function Ballon() {
       </div>
       <p className="muted small center">{t('points')}</p>
 
+      {kind === 'ballon' && (
       <div className="tabs" role="tablist">
         {GROUPS.map((g) => (
           <button key={g} role="tab" aria-selected={group === g} className={group === g ? 'on' : ''} onClick={() => setGroup(g)}>
@@ -77,6 +88,7 @@ export default function Ballon() {
           </button>
         ))}
       </div>
+      )}
 
       {err && <p className="error">{tErr(err)}</p>}
       <ul className="nominees">
@@ -114,8 +126,10 @@ export default function Ballon() {
       {roster?.updatedAt && <p className="muted small center">{t('statsAsOf', { date: roster.updatedAt })}</p>}
 
       <div className="bar two">
-        <button className="btn ghost" onClick={() => nav('/vote/puskas')}>{t('prev')}</button>
-        <button className="btn gold" disabled={!ready} onClick={() => nav('/vote/review')}>{t('nextReview')}</button>
+        <button className="btn ghost" onClick={() => nav(kind === 'ballon' ? '/vote/puskas' : '/vote/ballon')}>{t('prev')}</button>
+        <button className="btn gold" disabled={!ready} onClick={() => nav(kind === 'ballon' ? '/vote/golden' : '/vote/review')}>
+          {t(kind === 'ballon' ? 'nextGolden' : 'nextReview')}
+        </button>
       </div>
     </section>
   )

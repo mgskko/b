@@ -9,7 +9,7 @@ import { useNames, useRoster } from './lib/roster'
 import Login from './pages/Login'
 import Join from './pages/Join'
 import Puskas from './pages/Puskas'
-import Ballon from './pages/Ballon'
+import Ballon, { Golden } from './pages/Ballon'
 import Review from './pages/Review'
 import Done from './pages/Done'
 import Results from './pages/Results'
@@ -111,6 +111,7 @@ export default function App() {
             <Route path="/join" element={<Join />} />
             <Route path="/vote/puskas" element={<Guard><Puskas /></Guard>} />
             <Route path="/vote/ballon" element={<Guard><Ballon /></Guard>} />
+            <Route path="/vote/golden" element={<Guard><Golden /></Guard>} />
             <Route path="/vote/review" element={<Guard><Review /></Guard>} />
             <Route path="/done" element={<Guard allowVoted><Done /></Guard>} />
             <Route path="/results" element={<Guard allowVoted><Results /></Guard>} />
