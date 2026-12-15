@@ -5,7 +5,7 @@ import { clipUrl, isVotingOpen, seededShuffle } from '../lib/util'
 import type { Clip } from '../lib/types'
 import { useApp } from '../state'
 import { useI18n } from '../lib/i18n'
-import { Kicker, Steps } from '../components'
+import { GoalMeta, Kicker, Steps, Tilt } from '../components'
 
 export default function Puskas() {
   const { session, status, draft, setDraft, settings } = useApp()
@@ -50,6 +50,7 @@ export default function Puskas() {
         <p className="muted">{multi ? t('puskasMulti', { n: total }) : t('puskasDesc')}</p>
         {multi && <p className="kicker">{t('votesUsed', { a: used, b: total })}</p>}
       </header>
+      {status.hasVoted && open && <p className="notice revote">{t('revoting')}</p>}
       {!open && <p className="notice">{t('closedNotice')}</p>}
       {err && <p className="error">{tErr(err)}</p>}
       {clips === null && !err && <p className="muted center">{t('loading')}</p>}
@@ -57,12 +58,16 @@ export default function Puskas() {
         const n = countOf(c.id)
         const sel = n > 0
         return (
-          <article key={c.id} className={`card clip ${sel ? 'sel' : ''}`}>
+          <Tilt as="article" key={c.id} max={3} className={`card clip ${sel ? 'sel' : ''}`}>
             <div className="clip-head">
-              <span className="kicker">{t('nominee')}</span>
               <span className="clip-no">{String(c.number).padStart(2, '0')}</span>
+              <span className="kicker">{t('nominee')}</span>
+              {sel && <span className="clip-badge">{multi ? `×${n}` : '✓'}</span>}
             </div>
-            <video src={clipUrl(c.file)} controls playsInline preload="metadata" onPlay={onPlay} />
+            <div className="clip-screen">
+              <video src={clipUrl(c.file)} controls playsInline preload="metadata" onPlay={onPlay} />
+            </div>
+            <GoalMeta file={c.file} />
             {multi ? (
               <div className="counter">
                 <button className="btn ghost" disabled={n === 0} onClick={() => remove(c.id)} aria-label={t('removeVote')}>−</button>
@@ -74,7 +79,7 @@ export default function Puskas() {
                 {sel ? t('picked') : t('pickNo', { n: c.number })}
               </button>
             )}
-          </article>
+          </Tilt>
         )
       })}
       <div className="bar">

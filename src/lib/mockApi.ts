@@ -15,6 +15,7 @@ type DB = {
   voters: number[] // member id (누가 투표했는지만)
   ballots: { id: string; rank1: number; rank2: number; rank3: number; g1: number; g2: number; g3: number }[] // 누구의 것인지 정보 없음
   puskasVotes: { id: string; clipId: number }[] // 투표지와도 연결 없음
+  links?: Record<number, { ballotId: string; pvIds: string[] }> // 재투표용(서버의 voters.ballot_id/puskas_ids)
   settings: Settings
   nextClipId: number
 }
@@ -179,7 +180,6 @@ export const mockApi: Api = {
     await sleep()
     const me = d.members.find((m) => m.userId === u.userId)
     if (!me) throw new Error('멤버 연결이 필요합니다.')
-    if (d.voters.includes(me.id)) throw new Error('이미 투표를 제출했습니다.')
     if (!isVotingOpen(d.settings)) throw new Error('지금은 투표 기간이 아닙니다.')
     if (sub.clipIds.length !== me.puskasVotes || sub.clipIds.some((c) => c == null)) throw new Error('모든 항목을 선택해야 합니다.')
     if (sub.clipIds.some((cid) => !d.clips.some((c) => c.id === cid && c.active))) throw new Error('선택할 수 없는 영상입니다.')
@@ -193,9 +193,22 @@ export const mockApi: Api = {
     check([sub.rank1, sub.rank2, sub.rank3], 'ballonEligible', '발롱도르 후보가 아닌 멤버입니다.')
     check([sub.g1, sub.g2, sub.g3], 'goldenBoy', '골든보이 후보가 아닌 멤버입니다.')
     // 원자적으로: voters, ballots, puskasVotes 를 서로 연결 정보 없이 각각 기록
-    d.voters.push(me.id)
-    d.ballots.push({ id: crypto.randomUUID(), rank1: sub.rank1, rank2: sub.rank2, rank3: sub.rank3, g1: sub.g1, g2: sub.g2, g3: sub.g3 })
-    for (const clipId of sub.clipIds) d.puskasVotes.push({ id: crypto.randomUUID(), clipId })
+    // 재투표면 이전 표를 지우고 새로 기록
+    d.links ??= {}
+    const old = d.links[me.id]
+    if (old) {
+      d.ballots = d.ballots.filter((b) => b.id !== old.ballotId)
+      d.puskasVotes = d.puskasVotes.filter((v) => !old.pvIds.includes(v.id))
+    }
+    if (!d.voters.includes(me.id)) d.voters.push(me.id)
+    const ballotId = crypto.randomUUID()
+    d.ballots.push({ id: ballotId, rank1: sub.rank1, rank2: sub.rank2, rank3: sub.rank3, g1: sub.g1, g2: sub.g2, g3: sub.g3 })
+    const pvIds = sub.clipIds.map((clipId) => {
+      const id = crypto.randomUUID()
+      d.puskasVotes.push({ id, clipId })
+      return id
+    })
+    d.links[me.id] = { ballotId, pvIds }
     save()
   },
   async getResults(): Promise<Results> {

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { formatKst } from '../lib/util'
+import { formatKst, isVotingOpen } from '../lib/util'
 import { useApp } from '../state'
 import { useI18n } from '../lib/i18n'
 import { useNames, useRoster } from '../lib/roster'
@@ -22,7 +22,10 @@ export default function Done() {
         <span className="muted small">{t('revealAt')}</span>
       </div>
       {settings?.resultsPublic && <Link className="btn gold" to="/results">{t('seeResults')}</Link>}
-      {!status.hasVoted && <Link className="btn ghost" to="/vote/puskas">{t('goVote')}</Link>}
+      {(!status.hasVoted || (settings && isVotingOpen(settings))) && (
+        <Link className="btn ghost" to="/vote/puskas">{status.hasVoted ? t('revote') : t('goVote')}</Link>
+      )}
+      {status.hasVoted && settings && isVotingOpen(settings) && <p className="muted small">{t('revoteNote')}</p>}
     </section>
   )
 }
