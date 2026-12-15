@@ -7,6 +7,7 @@ import { useApp } from '../state'
 import { useI18n, type TKey } from '../lib/i18n'
 import { useNames, useRoster } from '../lib/roster'
 import { GoalMeta, Jersey, Kicker, MEDAL, Steps } from '../components'
+import ClipScreen from '../ClipScreen'
 
 export default function Review() {
   const { draft, clearDraft, refresh, settings, status } = useApp()
@@ -80,7 +81,7 @@ export default function Review() {
           clip ? (
             <div key={clip.id} className="stack">
               <p className="big-no">{t('nominee')} <b>{String(clip.number).padStart(2, '0')}</b>{n > 1 && <span className="times"> ×{n}</span>}</p>
-              <video src={clipUrl(clip.file)} controls playsInline preload="metadata" />
+              <ClipScreen src={clipUrl(clip.file)} />
               <GoalMeta file={clip.file} compact />
             </div>
           ) : (

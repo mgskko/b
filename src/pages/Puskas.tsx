@@ -6,6 +6,7 @@ import type { Clip } from '../lib/types'
 import { useApp } from '../state'
 import { useI18n } from '../lib/i18n'
 import { GoalMeta, Kicker, Steps, Tilt } from '../components'
+import ClipScreen from '../ClipScreen'
 
 export default function Puskas() {
   const { session, status, draft, setDraft, settings } = useApp()
@@ -35,12 +36,6 @@ export default function Puskas() {
   const ordered = useMemo(() => (clips && session ? seededShuffle(clips, session.userId) : []), [clips, session])
   const open = settings ? isVotingOpen(settings) : true
 
-  const onPlay = (e: React.SyntheticEvent<HTMLVideoElement>) => {
-    document.querySelectorAll('video').forEach((v) => {
-      if (v !== e.currentTarget) v.pause()
-    })
-  }
-
   return (
     <section className="stack">
       <Steps current={1} />
@@ -64,9 +59,7 @@ export default function Puskas() {
               <span className="kicker">{t('nominee')}</span>
               {sel && <span className="clip-badge">{multi ? `×${n}` : '✓'}</span>}
             </div>
-            <div className="clip-screen">
-              <video src={clipUrl(c.file)} controls playsInline preload="metadata" onPlay={onPlay} />
-            </div>
+            <ClipScreen src={clipUrl(c.file)} />
             <GoalMeta file={c.file} />
             {multi ? (
               <div className="counter">

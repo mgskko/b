@@ -6,6 +6,7 @@ import type { BallonResult, Results as R } from '../lib/types'
 import { useI18n } from '../lib/i18n'
 import { useNames, useRoster } from '../lib/roster'
 import { GoalMeta, GoldenBall, Jersey, MEDAL, StatLine } from '../components'
+import ClipScreen from '../ClipScreen'
 
 // 진행: 소개 → 푸스카스(봉투→공개) → 골든보이 3위 → 2위 → 1위(봉투→공개) → 발롱도르 3위 → 2위 → 1위(봉투→공개) → 전체
 type Stage = 'intro' | 'pEnv' | 'p' | 'g3' | 'g2' | 'gEnv' | 'g1' | 'b3' | 'b2' | 'bEnv' | 'b1' | 'all'
@@ -137,7 +138,7 @@ export default function Results() {
             win && (
               <div className="place gold">
                 <span className="place-rank">{t('winnerGoal', { n: win.number })}</span>
-                <video src={clipUrl(win.file)} controls playsInline preload="metadata" autoPlay muted />
+                <ClipScreen src={clipUrl(win.file)} autoPlay tag="WINNING GOAL" />
                 <strong className="place-name">⚽ {names.main(win.scorerMemberId, win.scorerName)}</strong>
                 <GoalMeta file={win.file} />
                 <span className="place-pts">{t('votesN', { n: win.votes })}</span>
