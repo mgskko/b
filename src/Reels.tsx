@@ -18,9 +18,12 @@ type Props = {
   onAdd: (id: number) => void // 여러 표 방식
   onRemove: (id: number) => void
   onActive?: (index: number) => void
+  step: string // 맨 위 작은 제목
+  sub?: string // 여러 표 안내
+  notice?: string // 투표 대기 중·재투표 안내
 }
 
-export default function Reels({ clips, countOf, multi, canAdd, open, onPick, onAdd, onRemove, onActive }: Props) {
+export default function Reels({ clips, countOf, multi, canAdd, open, onPick, onAdd, onRemove, onActive, step, sub, notice }: Props) {
   const feed = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState(0)
   const [muted, setMuted] = useState(true) // 브라우저 정책상 처음엔 무음 자동재생
@@ -45,7 +48,12 @@ export default function Reels({ clips, countOf, multi, canAdd, open, onPick, onA
   }, [clips, onActive])
 
   return (
-    <div className="reels" ref={feed}>
+    <div className={`reels full ${sub || notice ? 'xtra' : ''}`} ref={feed}>
+      <div className="reel-head" aria-hidden>
+        <span>{step}</span>
+        {sub && <small>{sub}</small>}
+        {notice && <em>{notice}</em>}
+      </div>
       {clips.map((c, i) => (
         <Reel
           key={c.id}
@@ -191,8 +199,7 @@ function Reel({ clip, i, total, active, near, muted, onToggleMute, count, multi,
 
         <div className="reel-top">
           <span className="reel-no">{String(clip.number).padStart(2, '0')}</span>
-          <span className="kicker">{t('nominee')}</span>
-          <span className="reel-pos">{i + 1} / {total}</span>
+          <span className="reel-of">/ {total}</span>
           <button className="reel-mute" onClick={onToggleMute} aria-label={muted ? t('soundOn') : t('soundOff')}>
             {muted ? '🔇' : '🔊'}
           </button>
