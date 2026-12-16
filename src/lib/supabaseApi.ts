@@ -1,6 +1,6 @@
 // 실제 Supabase 백엔드. 모든 데이터 접근은 RPC(security definer)로만 합니다.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { AdminClip, AdminMemberRow, Api, BallonResult, Clip, Member, MyStatus, Results, Session, Settings } from './types'
+import type { AdminClip, AdminMemberRow, Api, BallonResult, Clip, Member, MyStatus, Results, Session, Settings, AdminBallot } from './types'
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -160,6 +160,18 @@ export const supabaseApi: Api = {
   },
 
   adminOverview: () => rpc<AdminMemberRow[]>('admin_overview'),
+
+  async adminBallots(): Promise<AdminBallot[]> {
+    type Row = { member_id: number; member_name: string; clip_numbers: number[] | null; rank1: number | null; rank2: number | null; rank3: number | null; g1: number | null; g2: number | null; g3: number | null }
+    const rows = await rpc<Row[]>('admin_ballots')
+    return rows.map((r) => ({
+      memberId: r.member_id,
+      memberName: r.member_name,
+      clipNumbers: r.clip_numbers ?? [],
+      rank: r.rank1 != null && r.rank2 != null && r.rank3 != null ? [r.rank1, r.rank2, r.rank3] : null,
+      golden: r.g1 != null && r.g2 != null && r.g3 != null ? [r.g1, r.g2, r.g3] : null,
+    }))
+  },
 
   async adminSetSettings(patch) {
     const cur = await supabaseApi.getSettings()

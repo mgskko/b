@@ -54,6 +54,8 @@ export type Results = {
 }
 
 export type AdminMemberRow = { id: number; name: string; linked: boolean; voted: boolean }
+/** 관리자용: 멤버 한 명의 투표 내용 (발롱도르·골든보이는 멤버 id, 푸스카스는 후보 번호) */
+export type AdminBallot = { memberId: number; memberName: string; clipNumbers: number[]; rank: [number, number, number] | null; golden: [number, number, number] | null }
 export type AdminClip = { id: number; number: number; file: string; scorerMemberId: number; active: boolean }
 
 export interface Api {
@@ -72,6 +74,7 @@ export interface Api {
 
   // 관리자
   adminOverview(): Promise<AdminMemberRow[]>
+  adminBallots(): Promise<AdminBallot[]>
   adminSetSettings(patch: Partial<Settings>): Promise<void>
   adminUnlinkMember(memberId: number): Promise<void>
   adminListClips(): Promise<AdminClip[]>

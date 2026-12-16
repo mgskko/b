@@ -443,3 +443,10 @@ html[lang='ko'] .btn.gold { font-family: var(--sans); letter-spacing: 0.04em; fo
   .tilt { transform: none; }
 }
 .goalmeta > div:nth-child(4) { grid-column: 1 / -1; }
+
+/* 관리자: 투표 내용 표 */
+.ballot-table { overflow-x: auto; margin: 0 -4px; }
+.ballot-table table { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+.ballot-table th { text-align: left; font-size: 11px; color: var(--gold); font-weight: 700; letter-spacing: 0.06em; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.ballot-table td { padding: 8px; border-bottom: 1px solid var(--line2); }
+.ballot-table .who-voted { color: var(--gold2); font-weight: 700; }

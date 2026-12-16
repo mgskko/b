@@ -120,6 +120,7 @@ select tests.ok((select not has_voted from public.my_status()), '거부된 제�
 select tests.throws($$select * from public.admin_overview()$$, '관리자만', '일반 사용자 admin_overview 거부');
 select tests.throws($$select public.admin_update_settings(true, null, true)$$, '관리자만', '일반 사용자 설정 변경 거부');
 select tests.throws($$select public.admin_unlink_member(5)$$, '관리자만', '일반 사용자 연결 해제 거부');
+select tests.throws($$select * from public.admin_ballots()$$, '관리자만', '일반 사용자 투표 내용 조회 거부');
 select tests.throws($$select public.admin_add_clip('x.mp4', 1)$$, '관리자만', '일반 사용자 후보 추가 거부');
 select tests.as_user('00000000-0000-0000-0000-00000000000a');
 select public.admin_update_settings(true, now() + interval '1 day', false);
@@ -129,6 +130,9 @@ select tests.throws($$select public.admin_unlink_member(5)$$, '이미 투표한 
 select public.admin_unlink_member(6);
 select tests.ok((select not linked from public.admin_overview() where id = 6), '관리자 연결 해제');
 select tests.throws($$select * from public.ballots$$, 'permission denied', '관리자도 앱에서 ballots 직접 조회 불가');
+select tests.ok((select clip_numbers = array[1] and rank1 = 1 and rank2 = 2 and rank3 = 3 and g1 = 15 and g2 = 17 and g3 = 19
+                   from public.admin_ballots() where member_id = 5), '관리자: 멤버별 투표 내용 조회(admin_ballots)');
+select tests.ok((select count(*) = 1 from public.admin_ballots()), 'admin_ballots 는 투표한 멤버만');
 select tests.throws($$select public.admin_set_clip_active(1, false)$$, '투표가 시작된 뒤', '투표 시작 후 후보 변경 불가');
 select tests.throws($$select public.admin_add_clip('../evil.mp4', 1)$$, '파일명', '이상한 파일명 거부');
 
@@ -198,8 +202,8 @@ select tests.ok(not exists (select 1 from information_schema.table_constraints t
     and ((tc.table_name = 'ballots' and u.table_name = 'voters') or (tc.table_name = 'voters' and u.table_name = 'ballots'))), 'voters ↔ ballots 연결 FK 없음');
 select tests.ok(not exists (
   select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public' and p.proname like 'admin_%' and p.prosrc ilike '%ballots%' and p.proname <> 'admin_set_clip_active'),
-  '관리자 RPC는 ballots를 읽지 않음(후보 잠금 확인 제외)');
+  where n.nspname = 'public' and p.proname like 'admin_%' and p.prosrc ilike '%ballots%' and p.proname not in ('admin_set_clip_active', 'admin_ballots')),
+  '관리자 RPC 중 ballots 를 읽는 것은 후보 잠금 확인과 admin_ballots 뿐');
 select tests.ok(not exists (
   select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prosecdef and not (coalesce(p.proconfig, '{}') @> array['search_path=""'])),

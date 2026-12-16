@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { isMock, isoToLocalInput, isVotingOpen } from '../lib/util'
 import { mockFillVotes } from '../lib/mockApi'
-import type { AdminClip, AdminMemberRow, Settings } from '../lib/types'
+import type { AdminBallot, AdminClip, AdminMemberRow, Settings } from '../lib/types'
 
 export default function Admin() {
   const [rows, setRows] = useState<AdminMemberRow[]>([])
+  const [ballots, setBallots] = useState<AdminBallot[] | null>(null)
+  const [ballotErr, setBallotErr] = useState('')
   const [clips, setClips] = useState<AdminClip[]>([])
   const [settings, setSettings] = useState<Settings | null>(null)
   const [closes, setCloses] = useState('')
@@ -19,6 +21,8 @@ export default function Admin() {
     setClips(c)
     setSettings(s)
     setCloses(isoToLocalInput(s.closesAt))
+    // 투표 내용은 따로 불러온다(DB 함수가 아직 없으면 이 칸만 안내를 띄움)
+    api.adminBallots().then((b) => { setBallots(b); setBallotErr('') }).catch((e) => setBallotErr((e as Error).message))
   }, [])
   useEffect(() => {
     load().catch((e) => setMsg(e.message))
@@ -65,11 +69,36 @@ export default function Admin() {
 
       <div className="card stack">
         <h3>참여 현황 ({voted.length}/{rows.length})</h3>
-        <p className="muted small">누가 투표했는지만 표시됩니다. 선택 내용은 연결되어 있지 않아 볼 수 없습니다.</p>
         <b>투표 완료 ({voted.length})</b>
         <p>{voted.map((r) => r.name).join(', ') || '없음'}</p>
         <b>아직 안 함 ({notVoted.length})</b>
         <p>{notVoted.map((r) => r.name).join(', ') || '없음'}</p>
+      </div>
+
+      <div className="card stack">
+        <h3>투표 내용 ({ballots?.length ?? 0}명)</h3>
+        <p className="muted small">관리자에게만 보입니다. 재투표하면 마지막 투표로 바뀝니다.</p>
+        {ballotErr && <p className="error small">불러오지 못했습니다: {ballotErr}</p>}
+        {ballots && ballots.length === 0 && <p className="muted">아직 없음</p>}
+        {ballots && ballots.length > 0 && (
+          <div className="ballot-table">
+            <table>
+              <thead>
+                <tr><th>투표자</th><th>푸스카스</th><th>발롱도르 1·2·3</th><th>골든보이 1·2·3</th></tr>
+              </thead>
+              <tbody>
+                {ballots.map((b) => (
+                  <tr key={b.memberId}>
+                    <td className="who-voted">{b.memberName}</td>
+                    <td>{b.clipNumbers.length ? b.clipNumbers.map((n) => `${n}번`).join(', ') : '–'}</td>
+                    <td>{b.rank ? b.rank.map(nameOf).join(' · ') : '–'}</td>
+                    <td>{b.golden ? b.golden.map(nameOf).join(' · ') : '–'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="card stack">

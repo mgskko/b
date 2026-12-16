@@ -2,7 +2,7 @@
 import { ballonPoints, compareBallon } from './scoring'
 import { BASE, isVotingOpen } from './util'
 import { MOCK_GOLDEN, MOCK_MEMBERS, MOCK_NOT_BALLON, MOCK_PUSKAS_VOTES } from './mockMembers'
-import type { AdminClip, AdminMemberRow, Api, BallonResult, Clip, Member, Results, Session, Settings, Submission } from './types'
+import type { AdminClip, AdminMemberRow, Api, BallonResult, Clip, Member, Results, Session, Settings, Submission, AdminBallot } from './types'
 
 const KEY = 'bunnies-mock-db-v3'
 const SESSION_KEY = 'bunnies-mock-session-v1'
@@ -250,6 +250,31 @@ export const mockApi: Api = {
     return d.members.map((m) => ({ id: m.id, name: m.name, linked: m.userId !== null, voted: d.voters.includes(m.id) }))
   },
 
+  async adminBallots(): Promise<AdminBallot[]> {
+    const d = await load()
+    requireAdmin()
+    await sleep()
+    const links = d.links ?? {}
+    return d.members
+      .filter((m) => d.voters.includes(m.id))
+      .map((m) => {
+        const l = links[m.id]
+        const b = l ? d.ballots.find((x) => x.id === l.ballotId) : undefined
+        const clipNumbers = (l?.pvIds ?? [])
+          .map((id) => d.puskasVotes.find((v) => v.id === id)?.clipId)
+          .map((cid) => d.clips.find((c) => c.id === cid)?.number)
+          .filter((n): n is number => n != null)
+          .sort((x, y) => x - y)
+        return {
+          memberId: m.id,
+          memberName: m.name,
+          clipNumbers,
+          rank: b ? [b.rank1, b.rank2, b.rank3] : null,
+          golden: b ? [b.g1, b.g2, b.g3] : null,
+        }
+      })
+  },
+
   async adminSetSettings(patch) {
     const d = await load()
     requireAdmin()
@@ -318,10 +343,15 @@ export async function mockFillVotes() {
     const [r1, r2, r3] = pick(d.members.filter((x) => x.id !== m.id && x.ballonEligible).map((x) => x.id), 3)
     const [g1, g2, g3] = pick(d.members.filter((x) => x.id !== m.id && x.goldenBoy).map((x) => x.id), 3)
     d.voters.push(m.id)
-    d.ballots.push({ id: crypto.randomUUID(), rank1: r1, rank2: r2, rank3: r3, g1, g2, g3 })
+    const ballotId = crypto.randomUUID()
+    d.ballots.push({ id: ballotId, rank1: r1, rank2: r2, rank3: r3, g1, g2, g3 })
+    const pvIds: string[] = []
     for (let i = 0; i < m.puskasVotes; i++) {
-      d.puskasVotes.push({ id: crypto.randomUUID(), clipId: clips[Math.floor(Math.random() * clips.length)].id })
+      const id = crypto.randomUUID()
+      d.puskasVotes.push({ id, clipId: clips[Math.floor(Math.random() * clips.length)].id })
+      pvIds.push(id)
     }
+    d.links = { ...(d.links ?? {}), [m.id]: { ballotId, pvIds } }
   }
   save()
 }
